@@ -7,7 +7,7 @@
 
   // Public URL of this Worker, no trailing slash. Used to build OAuth redirect URIs.
   "vars": {
-    "APP_URL": "https://notion-intervals-sync.YOUR-SUBDOMAIN.workers.dev",
+    "APP_URL": "https://notion-intervals-sync.npitsillos.workers.dev",
     "SUPPORT_URL": "https://buymeacoffee.com/pitsill0s",
     // Published Season Planner page, for the "Copy the template" buttons. Leave empty to hide them.
     "TEMPLATE_URL": "https://pitsillos.notion.site/Season-Planner-4384039d583d81128e90cd8ab253662f",
@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "notion-intervals-sync",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "2a2cff7a-70d3-4c53-bd4c-2a813f0539a8",
     },
   ],
 
