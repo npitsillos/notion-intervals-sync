@@ -203,11 +203,7 @@ export function isWorkoutSchema(properties: Record<string, unknown> | undefined)
 }
 
 /** Accepts the page if its parent is the user's workout database / data source. */
-export function isInWorkoutDb(
-  parent: any,
-  databaseId: string | null,
-  dataSourceId: string | null,
-): boolean {
+export function isInWorkoutDb(parent: any, databaseId: string | null, dataSourceId: string | null): boolean {
   const norm = (s?: string | null) => (s ?? "").replace(/-/g, "");
   if (!parent) return false;
   if (databaseId && norm(parent.database_id) === norm(databaseId)) return true;

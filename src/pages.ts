@@ -93,7 +93,10 @@ function layout(env: Env, title: string, body: string, opts: { wide?: boolean; d
 // The example workout shown on the landing page: [minutes, % of FTP].
 const EXAMPLE: [number, number][] = [
   [10, 60],
-  ...Array.from({ length: 3 }, (): [number, number][] => [[15, 90], [5, 55]]).flat(),
+  ...Array.from({ length: 3 }, (): [number, number][] => [
+    [15, 90],
+    [5, 55],
+  ]).flat(),
   [10, 50],
 ];
 
@@ -199,7 +202,8 @@ Cooldown
 </section>`,
     {
       wide: true,
-      description: "Plan workouts in a Notion database, tick Sync, and they land on your Intervals.icu calendar and your watch.",
+      description:
+        "Plan workouts in a Notion database, tick Sync, and they land on your Intervals.icu calendar and your watch.",
     },
   );
 }
@@ -248,6 +252,10 @@ ${
 }
 
 export function messagePage(env: Env, title: string, message: string, status = 200): Response {
-  const res = layout(env, title, `<h1>${esc(title)}</h1><p class="lead">${esc(message)}</p><a class="btn secondary" href="/">Back</a>`);
+  const res = layout(
+    env,
+    title,
+    `<h1>${esc(title)}</h1><p class="lead">${esc(message)}</p><a class="btn secondary" href="/">Back</a>`,
+  );
   return new Response(res.body, { status, headers: res.headers });
 }

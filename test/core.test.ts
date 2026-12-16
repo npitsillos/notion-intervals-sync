@@ -91,10 +91,32 @@ test("session cookie verifies and rejects tampering", async () => {
 test("events written only by any of our bots are ignored (no ping-pong between users)", async () => {
   const { authoredOnlyBy } = await import("../src/sync.ts");
   const ours = new Set(["botA", "botB"]);
-  const ev = (authors: { id: string; type: string }[]) => ({ id: "e", timestamp: "", workspace_id: "w", type: "page.properties_updated", authors });
+  const ev = (authors: { id: string; type: string }[]) => ({
+    id: "e",
+    timestamp: "",
+    workspace_id: "w",
+    type: "page.properties_updated",
+    authors,
+  });
   assert.ok(authoredOnlyBy(ev([{ id: "botB", type: "bot" }]), ours));
-  assert.ok(authoredOnlyBy(ev([{ id: "botA", type: "bot" }, { id: "botB", type: "bot" }]), ours));
-  assert.ok(!authoredOnlyBy(ev([{ id: "botB", type: "bot" }, { id: "u1", type: "person" }]), ours));
+  assert.ok(
+    authoredOnlyBy(
+      ev([
+        { id: "botA", type: "bot" },
+        { id: "botB", type: "bot" },
+      ]),
+      ours,
+    ),
+  );
+  assert.ok(
+    !authoredOnlyBy(
+      ev([
+        { id: "botB", type: "bot" },
+        { id: "u1", type: "person" },
+      ]),
+      ours,
+    ),
+  );
   assert.ok(!authoredOnlyBy(ev([{ id: "otherBot", type: "bot" }]), ours));
   assert.ok(!authoredOnlyBy(ev([]), ours));
 });

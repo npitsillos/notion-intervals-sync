@@ -4,7 +4,7 @@
   "name": "notion-intervals-sync-personal",
   "main": "src/selfhost.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 
   // No D1, no vars. Secrets (pnpm wrangler secret put NAME -c wrangler.selfhost.jsonc):
   //   NOTION_TOKEN          internal integration secret

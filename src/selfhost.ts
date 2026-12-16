@@ -16,7 +16,12 @@ export interface SelfHostEnv {
   INTERVALS_API_KEY: string; // Intervals.icu → Settings → Developer Settings
 }
 
-export const REQUIRED: (keyof SelfHostEnv)[] = ["NOTION_TOKEN", "NOTION_DATABASE_ID", "NOTION_WEBHOOK_TOKEN", "INTERVALS_API_KEY"];
+export const REQUIRED: (keyof SelfHostEnv)[] = [
+  "NOTION_TOKEN",
+  "NOTION_DATABASE_ID",
+  "NOTION_WEBHOOK_TOKEN",
+  "INTERVALS_API_KEY",
+];
 
 // The bot id and data source id never change, so look them up once per isolate.
 let lookup: Promise<{ databaseId: string; botId: string; dataSourceId: string | null }> | undefined;
@@ -26,10 +31,7 @@ function resolve(env: SelfHostEnv, notion: Client) {
     lookup = (async () => {
       const databaseId = extractNotionId(env.NOTION_DATABASE_ID ?? "");
       if (!databaseId) throw new Error("NOTION_DATABASE_ID is not a Notion database id or URL");
-      const [me, dataSourceId]: any[] = await Promise.all([
-        notion.users.me({}),
-        workoutDataSource(notion, databaseId),
-      ]);
+      const [me, dataSourceId]: any[] = await Promise.all([notion.users.me({}), workoutDataSource(notion, databaseId)]);
       if (!dataSourceId) {
         throw new Error(
           `NOTION_DATABASE_ID has no "${PROPS.date}" and "${PROPS.sync}" properties. With the full template, use the Sessions database, not Plan or Workouts`,

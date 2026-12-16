@@ -61,7 +61,12 @@ export async function upsertWorkouts(auth: string, events: IntervalsEvent[]): Pr
 
 /** Remove workouts by external_id. Ids that don't exist are ignored. */
 export async function deleteWorkouts(auth: string, externalIds: string[]): Promise<void> {
-  await call(auth, "PUT", "/athlete/0/events/bulk-delete", externalIds.map((external_id) => ({ external_id })));
+  await call(
+    auth,
+    "PUT",
+    "/athlete/0/events/bulk-delete",
+    externalIds.map((external_id) => ({ external_id })),
+  );
 }
 
 /** Cheap authenticated call, used by the self-hosted health check. */

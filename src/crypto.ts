@@ -35,9 +35,7 @@ export function randomId(bytes = 16): string {
 }
 
 async function hmacKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-    "sign",
-  ]);
+  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 
 export async function hmacHex(secret: string, data: string): Promise<string> {
@@ -49,11 +47,7 @@ export async function hmacHex(secret: string, data: string): Promise<string> {
  * Verify Notion's X-Notion-Signature header: "sha256=" + HMAC-SHA256(rawBody, verification_token).
  * Always pass the raw request body, not re-serialised JSON.
  */
-export async function verifyNotionSignature(
-  rawBody: string,
-  header: string | null,
-  token: string,
-): Promise<boolean> {
+export async function verifyNotionSignature(rawBody: string, header: string | null, token: string): Promise<boolean> {
   if (!header || !token) return false;
   const expected = "sha256=" + (await hmacHex(token, rawBody));
   return safeEqual(expected, header);

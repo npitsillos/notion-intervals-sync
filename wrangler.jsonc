@@ -8,7 +8,7 @@
   // Public URL of this Worker, no trailing slash. Used to build OAuth redirect URIs.
   "vars": {
     "APP_URL": "https://notion-intervals-sync.YOUR-SUBDOMAIN.workers.dev",
-    "SUPPORT_URL": "https://ko-fi.com/YOUR-NAME"
+    "SUPPORT_URL": "https://ko-fi.com/YOUR-NAME",
   },
 
   // Create with: pnpm wrangler d1 create notion-intervals-sync  (then paste the id here)
@@ -16,9 +16,9 @@
     {
       "binding": "DB",
       "database_name": "notion-intervals-sync",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
-    }
-  ]
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+    },
+  ],
 
   // Secrets (set with `pnpm wrangler secret put NAME`, never commit them):
   //   NOTION_CLIENT_ID, NOTION_CLIENT_SECRET

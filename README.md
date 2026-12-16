@@ -4,8 +4,8 @@ Plan workouts in a Notion database, tick **Sync**, and they land on your Interva
 
 Two ways to run it:
 
-* **Self-hosted, just for you** (below): one small Worker, your own Notion and Intervals.icu keys, no database, no OAuth apps.
-* **Hosted, for other people** ([Setup](#setup)): a multi-user Worker with D1, OAuth sign-in and a few server-rendered pages.
+- **Self-hosted, just for you** (below): one small Worker, your own Notion and Intervals.icu keys, no database, no OAuth apps.
+- **Hosted, for other people** ([Setup](#setup)): a multi-user Worker with D1, OAuth sign-in and a few server-rendered pages.
 
 Both share the same sync code (`src/sync.ts`, `src/mapping.ts`).
 
@@ -25,10 +25,10 @@ Notion page edited ──webhook──▶ Worker /notion/events
                      "Sync status" written back to the Notion page
 ```
 
-* **Sync ticked** → workout created or updated
-* **Sync unticked / page deleted** → workout removed from the calendar
-* Our own write of `Sync status` is ignored (events authored only by our bot are skipped)
-* Notion batches rapid edits, so a change shows up in roughly 1–2 minutes
+- **Sync ticked** → workout created or updated
+- **Sync unticked / page deleted** → workout removed from the calendar
+- Our own write of `Sync status` is ignored (events authored only by our bot are skipped)
+- Notion batches rapid edits, so a change shows up in roughly 1–2 minutes
 
 ## Self-hosting (single user)
 
@@ -52,7 +52,7 @@ You need a free Cloudflare account and about 10 minutes.
    ```
 
 5. **Check.** Open the Worker URL. It prints a ✓/✗ line for your secrets, Notion and Intervals.icu.
-6. **Webhook.** Follow [step 4 of the hosted setup](#4-verify-the-notion-webhook-once-ever), but run `pnpm wrangler tail $C` and `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN $C`, and add the webhook in your *internal* integration.
+6. **Webhook.** Follow [step 4 of the hosted setup](#4-verify-the-notion-webhook-once-ever), but run `pnpm wrangler tail $C` and `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN $C`, and add the webhook in your _internal_ integration.
 
 Local dev: `cp .dev.vars.selfhost.example .dev.vars`, fill it in, then run `pnpm dev:self`.
 
@@ -64,22 +64,22 @@ Two shapes work. The app finds the database by its properties: it needs **Date**
 
 One page with three inline databases:
 
-* **Workouts**: a library. Each workout is defined once, with its [Intervals.icu workout text](https://forum.intervals.icu/t/workout-builder/1163) in **Steps**.
-* **Plan**: one row per week (period, focus, planned hours).
-* **Sessions**: what actually gets synced. Each session has a **Date**, links to a **Workout** and a **Week**, and has a **Sync** checkbox.
+- **Workouts**: a library. Each workout is defined once, with its [Intervals.icu workout text](https://forum.intervals.icu/t/workout-builder/1163) in **Steps**.
+- **Plan**: one row per week (period, focus, planned hours).
+- **Sessions**: what actually gets synced. Each session has a **Date**, links to a **Workout** and a **Week**, and has a **Sync** checkbox.
 
-| Sessions property | Type | Notes |
-|---|---|---|
-| *(title)* | Title | Any name; the session name on your calendar |
-| Date | Date | Day, or day + time |
-| Sport | Select | Swim, Bike, Run, Brick, Strength… Falls back to the workout's Sport |
-| Workout | Relation → Workouts | Where Steps and duration come from |
-| Steps | Text | Optional. Overrides the workout's Steps for this session only |
-| Planned Duration (min) | Number | Used as a timed workout when there are no Steps |
-| Brick Run (min) | Number | Brick only: minutes of the run part |
-| Notes | Text | Goes into the description, before the steps |
-| Sync | Checkbox | Only ticked sessions are pushed |
-| Sync status | Text | Filled in by the app |
+| Sessions property      | Type                | Notes                                                               |
+| ---------------------- | ------------------- | ------------------------------------------------------------------- |
+| _(title)_              | Title               | Any name; the session name on your calendar                         |
+| Date                   | Date                | Day, or day + time                                                  |
+| Sport                  | Select              | Swim, Bike, Run, Brick, Strength… Falls back to the workout's Sport |
+| Workout                | Relation → Workouts | Where Steps and duration come from                                  |
+| Steps                  | Text                | Optional. Overrides the workout's Steps for this session only       |
+| Planned Duration (min) | Number              | Used as a timed workout when there are no Steps                     |
+| Brick Run (min)        | Number              | Brick only: minutes of the run part                                 |
+| Notes                  | Text                | Goes into the description, before the steps                         |
+| Sync                   | Checkbox            | Only ticked sessions are pushed                                     |
+| Sync status            | Text                | Filled in by the app                                                |
 
 How the workout is built: session **Steps** → otherwise the linked workout's **Steps** → otherwise a timed workout using **Planned Duration (min)** (or the workout's **Duration (min)**).
 
@@ -89,14 +89,14 @@ All three databases must live on the same page, so Notion re-links the relations
 
 ### Simple template: one database
 
-| Property | Type | Notes |
-|---|---|---|
-| *(title)* | Title | Workout name |
-| Date | Date | Day (or day + time) of the session |
-| Sport | Select | Ride, Run, Swim, Strength, Virtual Ride, Open Water… |
-| Workout | Text | Intervals.icu workout text, e.g. `- 10m 60%` |
-| Sync | Checkbox | Only ticked pages are pushed |
-| Sync status | Text | Filled in by the app |
+| Property    | Type     | Notes                                                |
+| ----------- | -------- | ---------------------------------------------------- |
+| _(title)_   | Title    | Workout name                                         |
+| Date        | Date     | Day (or day + time) of the session                   |
+| Sport       | Select   | Ride, Run, Swim, Strength, Virtual Ride, Open Water… |
+| Workout     | Text     | Intervals.icu workout text, e.g. `- 10m 60%`         |
+| Sync        | Checkbox | Only ticked pages are pushed                         |
+| Sync status | Text     | Filled in by the app                                 |
 
 ### Publishing the template
 
@@ -116,10 +116,10 @@ Approval is manual and can take a while, so do this now.
 
 At https://www.notion.so/profile/integrations → **New integration** → type **Public**.
 
-* Redirect URI: `https://YOUR-WORKER-URL/oauth/notion/callback`
-* Capabilities: read content, update content
-* Configuration → **Notion URL for optional template**: your public template page
-* Copy the OAuth client id and secret
+- Redirect URI: `https://YOUR-WORKER-URL/oauth/notion/callback`
+- Capabilities: read content, update content
+- Configuration → **Notion URL for optional template**: your public template page
+- Copy the OAuth client id and secret
 
 ### 3. Cloudflare
 
@@ -171,17 +171,17 @@ To receive real Notion webhooks locally, expose port 8787 with `cloudflared tunn
 
 ## Security notes
 
-* OAuth tokens are encrypted with AES-GCM before they go into D1.
-* Webhooks are rejected unless the HMAC signature matches.
-* OAuth flows use a `state` cookie, and sessions are HMAC-signed, HttpOnly, SameSite=Lax cookies.
-* **Disconnect** revokes the Intervals.icu token and deletes the user's row. Users should also remove the connection in Notion.
-* You're storing training data for EU users, so publish a short privacy policy before you launch.
+- OAuth tokens are encrypted with AES-GCM before they go into D1.
+- Webhooks are rejected unless the HMAC signature matches.
+- OAuth flows use a `state` cookie, and sessions are HMAC-signed, HttpOnly, SameSite=Lax cookies.
+- **Disconnect** revokes the Intervals.icu token and deletes the user's row. Users should also remove the connection in Notion.
+- You're storing training data for EU users, so publish a short privacy policy before you launch.
 
 ## Known gaps / next steps
 
-* Intervals.icu issues no refresh tokens. If a token stops working, the user sees "Reconnect Intervals.icu" in `Sync status` and on their account page.
-* No retry queue: if Intervals.icu is down, the next edit of the page retries.
-* Not yet tested against live Notion and Intervals.icu accounts. Do one full end-to-end run before inviting users.
+- Intervals.icu issues no refresh tokens. If a token stops working, the user sees "Reconnect Intervals.icu" in `Sync status` and on their account page.
+- No retry queue: if Intervals.icu is down, the next edit of the page retries.
+- Not yet tested against live Notion and Intervals.icu accounts. Do one full end-to-end run before inviting users.
 
 ## License
 

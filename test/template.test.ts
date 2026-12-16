@@ -111,7 +111,12 @@ test("brick with a Run section becomes a ride and a run", () => {
 test("brick with only durations splits the time", () => {
   const { events } = upsert(
     pageToAction(
-      session({ Sport: select("Brick"), "Planned Duration (min)": num(80), "Brick Run (min)": num(20), Workout: rel() }),
+      session({
+        Sport: select("Brick"),
+        "Planned Duration (min)": num(80),
+        "Brick Run (min)": num(20),
+        Workout: rel(),
+      }),
     ),
   );
   assert.deepEqual(
@@ -124,14 +129,19 @@ test("brick with only durations splits the time", () => {
 });
 
 test("brick with nothing to split stays one ride", () => {
-  const { events } = upsert(pageToAction(session({ Sport: select("Brick"), Steps: text("- 60m 70%"), Workout: rel() })));
+  const { events } = upsert(
+    pageToAction(session({ Sport: select("Brick"), Steps: text("- 60m 70%"), Workout: rel() })),
+  );
   assert.equal(events.length, 1);
   assert.equal(events[0].type, "Ride");
 });
 
 test("splitBrickSteps only splits on a line that is just 'Run'", () => {
   assert.deepEqual(splitBrickSteps("- 60m 70%\nrun:\n- 20m Z2 HR"), { bike: "- 60m 70%", run: "- 20m Z2 HR" });
-  assert.deepEqual(splitBrickSteps("Run off the bike\n- 20m Z2 HR"), { bike: "Run off the bike\n- 20m Z2 HR", run: "" });
+  assert.deepEqual(splitBrickSteps("Run off the bike\n- 20m Z2 HR"), {
+    bike: "Run off the bike\n- 20m Z2 HR",
+    run: "",
+  });
 });
 
 test("workout database detection by schema", () => {

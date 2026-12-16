@@ -9,7 +9,10 @@ const ID = "1a2b3c4d5e6f40718293a4b5c6d7e8f9";
 test("extractNotionId accepts ids and pasted URLs", () => {
   assert.equal(extractNotionId(ID), ID);
   assert.equal(extractNotionId("1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9"), ID);
-  assert.equal(extractNotionId(`https://www.notion.so/me/Bad-Training-Plan-${ID}?v=ffffffffffffffffffffffffffffffff`), ID);
+  assert.equal(
+    extractNotionId(`https://www.notion.so/me/Bad-Training-Plan-${ID}?v=ffffffffffffffffffffffffffffffff`),
+    ID,
+  );
   assert.equal(extractNotionId(`https://www.notion.so/${ID}`), ID);
   assert.equal(extractNotionId("not an id"), null);
 });

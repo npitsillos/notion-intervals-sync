@@ -99,7 +99,13 @@ export default {
           if (!stateOk(req, url)) return messagePage(env, "Link expired", "Please start again.", 400);
 
           const tok = await exchangeIntervalsCode(env, url.searchParams.get("code") ?? "");
-          await saveIntervalsConnection(env, user.id, tok.access_token, String(tok.athlete.id), tok.athlete.name ?? null);
+          await saveIntervalsConnection(
+            env,
+            user.id,
+            tok.access_token,
+            String(tok.athlete.id),
+            tok.athlete.name ?? null,
+          );
           return redirect("/account", [cookie("oauth_state", "", 0)]);
         }
 
