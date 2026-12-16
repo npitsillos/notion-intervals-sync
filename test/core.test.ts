@@ -130,3 +130,11 @@ test("webhook reader: bad json 400, verification 200, bad signature 401, valid â
   const ok = await readNotionWebhook(post(raw, sig), token);
   assert.equal("event" in ok && ok.event.entity?.id, "p1");
 });
+
+test("PKCE challenge is base64url(SHA-256(verifier))", async () => {
+  const { pkcePair } = await import("../src/crypto.ts");
+  const { createHash } = await import("node:crypto");
+  const { verifier, challenge } = await pkcePair();
+  assert.match(verifier, /^[A-Za-z0-9_-]{43,128}$/);
+  assert.equal(challenge, createHash("sha256").update(verifier).digest("base64url"));
+});

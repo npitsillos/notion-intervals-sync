@@ -95,3 +95,30 @@ test("rejected credentials surface the target's message", async () => {
   await syncPage(fakeTarget(statuses), event([{ id: "person-1", type: "person" }]));
   assert.deepEqual(statuses, ["⚠ bad key"]);
 });
+
+test("rate limited once with a short Retry-After: waits and retries", async () => {
+  let n = 0;
+  globalThis.fetch = (async (_url: string, init: any) => {
+    n++;
+    assert.match(init.headers["User-Agent"], /notion-intervals-sync/);
+    return n === 1
+      ? new Response("slow down", { status: 429, headers: { "Retry-After": "0" } })
+      : new Response('[{"id":1}]', { status: 200 });
+  }) as any;
+  const statuses: string[] = [];
+  await syncPage(fakeTarget(statuses), event([{ id: "person-1", type: "person" }]));
+  assert.equal(n, 2);
+  assert.match(statuses[0], /^✓ On Intervals\.icu/);
+});
+
+test("rate limited with a long Retry-After: no wait, status says so", async () => {
+  let n = 0;
+  globalThis.fetch = (async () => {
+    n++;
+    return new Response("slow down", { status: 429, headers: { "Retry-After": "900" } });
+  }) as any;
+  const statuses: string[] = [];
+  await syncPage(fakeTarget(statuses), event([{ id: "person-1", type: "person" }]));
+  assert.equal(n, 1);
+  assert.match(statuses[0], /rate limit/);
+});

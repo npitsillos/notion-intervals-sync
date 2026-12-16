@@ -38,6 +38,14 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 
+/** PKCE (RFC 7636, S256): a random verifier and its challenge, base64url(SHA-256(verifier)). */
+export async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const verifier = randomId(32); // 43 base64url chars, within the 43–128 allowed
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = toB64(digest).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return { verifier, challenge };
+}
+
 export async function hmacHex(secret: string, data: string): Promise<string> {
   const sig = await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(data));
   return toHex(sig);

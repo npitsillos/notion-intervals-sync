@@ -1,4 +1,4 @@
-import { makeSession, randomId, readSession, safeEqual } from "./crypto.ts";
+import { makeSession, pkcePair, randomId, readSession, safeEqual } from "./crypto.ts";
 import { deleteUser, getUser, intervalsToken, saveIntervalsConnection, upsertNotionConnection } from "./db.ts";
 import type { Env } from "./env.ts";
 import { exchangeIntervalsCode, intervalsAuthorizeUrl, revokeIntervals } from "./intervals.ts";
@@ -34,9 +34,9 @@ async function currentUser(req: Request, env: Env) {
 }
 
 /** Start an OAuth flow with a CSRF state stored in a short-lived cookie. */
-function startOAuth(url: (state: string) => string): Response {
+function startOAuth(url: (state: string) => string, extraCookies: string[] = []): Response {
   const state = randomId();
-  return redirect(url(state), [cookie("oauth_state", state, 600)]);
+  return redirect(url(state), [cookie("oauth_state", state, 600), ...extraCookies]);
 }
 
 function stateOk(req: Request, url: URL): boolean {
@@ -87,7 +87,9 @@ export default {
 
         case "GET /connect/intervals": {
           if (!(await currentUser(req, env))) return redirect("/");
-          return startOAuth((s) => intervalsAuthorizeUrl(env, s));
+          // PKCE: the verifier waits in a short-lived HttpOnly cookie until the callback.
+          const { verifier, challenge } = await pkcePair();
+          return startOAuth((s) => intervalsAuthorizeUrl(env, s, challenge), [cookie("pkce", verifier, 600)]);
         }
 
         case "GET /oauth/intervals/callback": {
@@ -96,9 +98,10 @@ export default {
           if (url.searchParams.get("error")) {
             return messagePage(env, "Intervals.icu not connected", "You cancelled on Intervals.icu's screen.");
           }
-          if (!stateOk(req, url)) return messagePage(env, "Link expired", "Please start again.", 400);
+          const verifier = getCookie(req, "pkce");
+          if (!stateOk(req, url) || !verifier) return messagePage(env, "Link expired", "Please start again.", 400);
 
-          const tok = await exchangeIntervalsCode(env, url.searchParams.get("code") ?? "");
+          const tok = await exchangeIntervalsCode(env, url.searchParams.get("code") ?? "", verifier);
           await saveIntervalsConnection(
             env,
             user.id,
@@ -106,7 +109,7 @@ export default {
             String(tok.athlete.id),
             tok.athlete.name ?? null,
           );
-          return redirect("/account", [cookie("oauth_state", "", 0)]);
+          return redirect("/account", [cookie("oauth_state", "", 0), cookie("pkce", "", 0)]);
         }
 
         case "GET /account": {
