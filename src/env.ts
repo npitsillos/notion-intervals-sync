@@ -3,6 +3,8 @@ export interface Env {
 
   APP_URL: string;
   SUPPORT_URL: string;
+  /** Public Notion link of the Season Planner template (Share → Publish → allow duplicate). Optional. */
+  TEMPLATE_URL?: string;
 
   NOTION_CLIENT_ID: string;
   NOTION_CLIENT_SECRET: string;

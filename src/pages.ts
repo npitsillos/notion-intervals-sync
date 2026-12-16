@@ -33,12 +33,16 @@ main.wide{max-width:1040px;padding-top:28px}
 .nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:56px;font-size:14px}
 .brand{font-weight:700;letter-spacing:-.01em}.brand span{color:var(--accent)}
 .nav a{color:var(--muted);text-decoration:none}.nav a:hover{color:var(--ink)}
+.nav-links{display:flex;align-items:center;gap:18px}
+.nav a.coffee,.coffee{display:inline-flex;align-items:center;gap:7px;background:#ffdd00;color:#1f1f1f;font-weight:600;padding:7px 13px;border-radius:999px;text-decoration:none}
+.nav a.coffee:hover,.coffee:hover{color:#1f1f1f;filter:brightness(.95)}.coffee svg{width:18px;height:18px;flex:none}
 .hero{display:grid;gap:48px;align-items:center}
 @media (min-width:880px){.hero{grid-template-columns:1fr 1.05fr}}
 .hero h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.03em;margin:0 0 16px}
 .hero h1 em{font-style:normal;color:var(--accent)}
 .hero .lead{font-size:18px;margin-bottom:28px;max-width:34em}
 .btn.big{padding:13px 22px;font-size:16px;border-radius:10px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.cta .actions{justify-content:center}
 .fine{color:var(--muted);font-size:13px;margin:12px 0 0}
 .visual{position:relative;display:grid;gap:14px}
 .mock{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px -18px rgba(0,0,0,.35);overflow:hidden;font-size:13px}
@@ -112,6 +116,22 @@ function workoutBars(steps: [number, number][]): string {
     .join("");
 }
 
+/** Buy Me a Coffee style pill linking to SUPPORT_URL. */
+function coffeeButton(env: Env): string {
+  if (!env.SUPPORT_URL) return "";
+  return `<a class="coffee" href="${esc(env.SUPPORT_URL)}" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 8h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2.5c-.6.8-.6 1.7 0 2.5M12 2.5c-.6.8-.6 1.7 0 2.5"/>
+    </svg>Buy me a coffee</a>`;
+}
+
+/** "Copy the template" link, or nothing when no template is published. */
+function templateButton(env: Env, cls = "btn secondary"): string {
+  return env.TEMPLATE_URL
+    ? `<a class="${cls}" href="${esc(env.TEMPLATE_URL)}" target="_blank" rel="noopener">Copy the Notion template</a>`
+    : "";
+}
+
 export function landingPage(env: Env): Response {
   const total = EXAMPLE.reduce((m, [min]) => m + min, 0);
   const duration = `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
@@ -120,14 +140,15 @@ export function landingPage(env: Env): Response {
     env,
     "Notion → Intervals.icu: plan workouts in Notion, train from your watch",
     `<nav class="nav"><div class="brand">Notion <span>→</span> Intervals.icu</div>
-  <a href="#how">How it works</a></nav>
+  <div class="nav-links"><a href="#how">How it works</a>${coffeeButton(env)}</div></nav>
 
 <div class="hero">
   <div>
     <h1>Plan in Notion.<br><em>Train from your watch.</em></h1>
     <p class="lead">Write your sessions in a Notion database and tick <b>Sync</b>. They show up on your
     Intervals.icu calendar, and from there on Garmin, Wahoo, Coros and Zwift.</p>
-    <a class="btn big" href="/connect/notion">Connect Notion, it's free</a>
+    <div class="actions"><a class="btn big" href="/connect/notion">Connect Notion, it's free</a>
+    ${templateButton(env, "btn big secondary")}</div>
     <p class="fine">About a minute to set up · Open source · Disconnect any time</p>
   </div>
 
@@ -198,7 +219,8 @@ Cooldown
 
 <section class="card cta">
   <h2>Your training plan, already on your watch.</h2>
-  <a class="btn big" href="/connect/notion">Connect Notion</a>
+  <div class="actions"><a class="btn big" href="/connect/notion">Connect Notion</a>
+  ${templateButton(env, "btn big secondary")}</div>
 </section>`,
     {
       wide: true,
@@ -218,7 +240,7 @@ export function setupPage(env: Env, user: UserRow): Response {
     : `<p class="warn">Connected, but no workout database found.</p>
        <p>Reconnect and choose <b>Duplicate template</b>, or share a page whose sessions table has
        <code>Date</code> and <code>Sync</code> properties.</p>
-       <a class="btn secondary" href="/connect/notion">Reconnect Notion</a>`;
+       <div class="actions"><a class="btn secondary" href="/connect/notion">Reconnect Notion</a>${templateButton(env)}</div>`;
 
   const icuStep =
     icu === "connected"

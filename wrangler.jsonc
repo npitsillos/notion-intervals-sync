@@ -8,7 +8,9 @@
   // Public URL of this Worker, no trailing slash. Used to build OAuth redirect URIs.
   "vars": {
     "APP_URL": "https://notion-intervals-sync.YOUR-SUBDOMAIN.workers.dev",
-    "SUPPORT_URL": "https://ko-fi.com/YOUR-NAME",
+    "SUPPORT_URL": "https://buymeacoffee.com/pitsill0s",
+    // Published Season Planner page, for the "Copy the template" buttons. Leave empty to hide them.
+    "TEMPLATE_URL": "https://pitsillos.notion.site/Season-Planner-4384039d583d81128e90cd8ab253662f",
   },
 
   // Create with: pnpm wrangler d1 create notion-intervals-sync  (then paste the id here)
