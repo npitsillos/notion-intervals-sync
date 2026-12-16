@@ -16,7 +16,7 @@ export interface SelfHostEnv {
   INTERVALS_API_KEY: string; // Intervals.icu → Settings → Developer Settings
 }
 
-const REQUIRED: (keyof SelfHostEnv)[] = ["NOTION_TOKEN", "NOTION_DATABASE_ID", "NOTION_WEBHOOK_TOKEN", "INTERVALS_API_KEY"];
+export const REQUIRED: (keyof SelfHostEnv)[] = ["NOTION_TOKEN", "NOTION_DATABASE_ID", "NOTION_WEBHOOK_TOKEN", "INTERVALS_API_KEY"];
 
 // The bot id and data source id never change, so look them up once per isolate.
 let lookup: Promise<{ databaseId: string; botId: string; dataSourceId: string | null }> | undefined;
@@ -97,6 +97,8 @@ export default {
     const url = new URL(req.url);
 
     if (req.method === "GET" && url.pathname === "/") return health(env);
+    // Liveness for containers: no external calls, so probes can't hit API rate limits.
+    if (req.method === "GET" && url.pathname === "/healthz") return new Response("ok");
 
     if (req.method === "POST" && url.pathname === "/notion/events") {
       const hook = await readNotionWebhook(req, env.NOTION_WEBHOOK_TOKEN);
