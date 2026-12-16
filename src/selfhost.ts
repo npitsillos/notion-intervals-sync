@@ -3,7 +3,9 @@
 
 import { Client } from "@notionhq/client";
 import { apiKeyAuth, checkIntervals } from "./intervals.ts";
+import { PROPS } from "./env.ts";
 import { extractNotionId } from "./mapping.ts";
+import { workoutDataSource } from "./notion.ts";
 import { syncPage, type NotionEvent, type SyncTarget } from "./sync.ts";
 import { readNotionWebhook } from "./webhook.ts";
 
@@ -24,11 +26,16 @@ function resolve(env: SelfHostEnv, notion: Client) {
     lookup = (async () => {
       const databaseId = extractNotionId(env.NOTION_DATABASE_ID ?? "");
       if (!databaseId) throw new Error("NOTION_DATABASE_ID is not a Notion database id or URL");
-      const [me, db]: any[] = await Promise.all([
+      const [me, dataSourceId]: any[] = await Promise.all([
         notion.users.me({}),
-        notion.databases.retrieve({ database_id: databaseId }),
+        workoutDataSource(notion, databaseId),
       ]);
-      return { databaseId, botId: me.id, dataSourceId: db.data_sources?.[0]?.id ?? null };
+      if (!dataSourceId) {
+        throw new Error(
+          `NOTION_DATABASE_ID has no "${PROPS.date}" and "${PROPS.sync}" properties. With the full template, use the Sessions database, not Plan or Workouts`,
+        );
+      }
+      return { databaseId, botId: me.id, dataSourceId };
     })();
     lookup.catch(() => (lookup = undefined)); // don't cache failures: retry on the next request
   }

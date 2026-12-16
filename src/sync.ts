@@ -2,8 +2,17 @@
 // Knows nothing about D1 or OAuth: callers describe a connection as a SyncTarget.
 
 import { APIErrorCode, isNotionClientError, type Client } from "@notionhq/client";
-import { deleteWorkout, IntervalsAuthError, upsertWorkout } from "./intervals.ts";
-import { isInWorkoutDb, pageToAction } from "./mapping.ts";
+import { deleteWorkouts, IntervalsAuthError, upsertWorkouts } from "./intervals.ts";
+import {
+  allEventIds,
+  isInWorkoutDb,
+  libraryWorkout,
+  linkedWorkoutId,
+  pageToAction,
+  propChecked,
+  type LibraryWorkout,
+} from "./mapping.ts";
+import { PROPS } from "./env.ts";
 import { writeStatus } from "./notion.ts";
 
 export interface NotionEvent {
@@ -75,29 +84,29 @@ async function run(target: SyncTarget, event: NotionEvent): Promise<void> {
 
   // Deleted pages can't be fetched; remove the workout (a no-op if we never created it).
   if (event.type === "page.deleted") {
-    await deleteWorkout(auth, pageId).catch((e) => intervalsErrorMessage(target, e));
+    await deleteWorkouts(auth, allEventIds(pageId)).catch((e) => intervalsErrorMessage(target, e));
     return;
   }
 
   await target.withNotion(async (notion) => {
-    let page: any;
-    try {
-      page = await notion.pages.retrieve({ page_id: pageId });
-    } catch (err) {
-      // Page not shared with this connection: not ours.
-      if (isNotionClientError(err) && err.code === APIErrorCode.ObjectNotFound) return;
-      throw err;
-    }
-
+    const page = await retrieveIfShared(notion, pageId);
+    if (!page) return;
     if (!isInWorkoutDb(page.parent, target.databaseId, target.dataSourceId)) return;
 
-    const result = pageToAction(page);
+    // Only follow the link to the library when we're actually going to upsert.
+    const libId = propChecked(page.properties?.[PROPS.sync]) ? linkedWorkoutId(page) : null;
+    const libPage = libId ? await retrieveIfShared(notion, libId) : null;
+    const library: LibraryWorkout | null = libPage ? libraryWorkout(libPage) : null;
+
+    const result = pageToAction(page, library);
     try {
       if (result.action === "upsert") {
-        await upsertWorkout(auth, result.event);
-        await writeStatus(notion, pageId, `✓ On Intervals.icu · ${stamp()}`);
+        await upsertWorkouts(auth, result.events);
+        if (result.removeIds.length) await deleteWorkouts(auth, result.removeIds);
+        const what = result.events.length > 1 ? " (ride + run)" : "";
+        await writeStatus(notion, pageId, `✓ On Intervals.icu${what} · ${stamp()}`);
       } else if (result.action === "remove") {
-        await deleteWorkout(auth, pageId);
+        await deleteWorkouts(auth, allEventIds(pageId));
         if (result.reason === "sync unticked") await writeStatus(notion, pageId, "Not synced");
       } else {
         await writeStatus(notion, pageId, `Not synced: ${result.reason}`);
@@ -106,6 +115,16 @@ async function run(target: SyncTarget, event: NotionEvent): Promise<void> {
       await writeStatus(notion, pageId, `⚠ ${await intervalsErrorMessage(target, err)}`);
     }
   });
+}
+
+/** Fetch a page, or null if it isn't shared with this connection. */
+async function retrieveIfShared(notion: Client, pageId: string): Promise<any | null> {
+  try {
+    return await notion.pages.retrieve({ page_id: pageId });
+  } catch (err) {
+    if (isNotionClientError(err) && err.code === APIErrorCode.ObjectNotFound) return null;
+    throw err;
+  }
 }
 
 async function intervalsErrorMessage(target: SyncTarget, err: unknown): Promise<string> {

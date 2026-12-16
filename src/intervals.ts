@@ -54,14 +54,14 @@ async function call(auth: string, method: string, path: string, body?: unknown):
   return text ? JSON.parse(text) : null;
 }
 
-/** Create or update a planned workout, matched on external_id (the Notion page id). */
-export async function upsertWorkout(auth: string, event: IntervalsEvent): Promise<{ id: number }> {
-  const out = await call(auth, "POST", "/athlete/0/events/bulk?upsert=true", [event]);
-  return out[0];
+/** Create or update planned workouts, matched on external_id (derived from the Notion page id). */
+export async function upsertWorkouts(auth: string, events: IntervalsEvent[]): Promise<{ id: number }[]> {
+  return call(auth, "POST", "/athlete/0/events/bulk?upsert=true", events);
 }
 
-export async function deleteWorkout(auth: string, externalId: string): Promise<void> {
-  await call(auth, "PUT", "/athlete/0/events/bulk-delete", [{ external_id: externalId }]);
+/** Remove workouts by external_id. Ids that don't exist are ignored. */
+export async function deleteWorkouts(auth: string, externalIds: string[]): Promise<void> {
+  await call(auth, "PUT", "/athlete/0/events/bulk-delete", externalIds.map((external_id) => ({ external_id })));
 }
 
 /** Cheap authenticated call, used by the self-hosted health check. */

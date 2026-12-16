@@ -1,6 +1,7 @@
 import { APIErrorCode, Client, isNotionClientError } from "@notionhq/client";
 import { getUser, notionRefreshToken, notionToken, saveNotionTokens, type UserRow } from "./db.ts";
 import { PROPS, type Env } from "./env.ts";
+import { isWorkoutSchema } from "./mapping.ts";
 
 export function notionAuthorizeUrl(env: Env, state: string): string {
   const u = new URL("https://api.notion.com/v1/oauth/authorize");
@@ -32,8 +33,9 @@ export async function exchangeNotionCode(env: Env, code: string) {
 }
 
 /**
- * Find the workout database. Preferred: the copy of our template the user duplicated
- * during OAuth. Fallback: any shared data source that has the Date + Workout + Sync properties.
+ * Find the workout database. Preferred: the copy of our template the user duplicated during
+ * OAuth. The full template holds several databases (Plan, Sessions, Workouts), so pick the one
+ * whose schema is a workout database, not the first. Fallback: any shared data source that is.
  */
 export async function findWorkoutDatabase(
   accessToken: string,
@@ -43,10 +45,9 @@ export async function findWorkoutDatabase(
 
   if (duplicatedTemplateId) {
     const children: any = await notion.blocks.children.list({ block_id: duplicatedTemplateId, page_size: 100 });
-    const dbBlock = children.results.find((b: any) => b.type === "child_database");
-    if (dbBlock) {
-      const db: any = await notion.databases.retrieve({ database_id: dbBlock.id });
-      return { databaseId: dbBlock.id, dataSourceId: db.data_sources?.[0]?.id ?? null };
+    for (const block of children.results.filter((b: any) => b.type === "child_database")) {
+      const found = await workoutDataSource(notion, block.id);
+      if (found) return { databaseId: block.id, dataSourceId: found };
     }
   }
 
@@ -55,12 +56,21 @@ export async function findWorkoutDatabase(
     page_size: 50,
   } as any);
   for (const ds of found.results ?? []) {
-    const props = ds.properties ?? {};
-    if (PROPS.date in props && PROPS.workout in props && PROPS.sync in props) {
+    if (isWorkoutSchema(ds.properties)) {
       return { databaseId: ds.parent?.database_id ?? null, dataSourceId: ds.id };
     }
   }
   return { databaseId: null, dataSourceId: null };
+}
+
+/** The id of this database's data source that has the workout properties, if any. */
+export async function workoutDataSource(notion: Client, databaseId: string): Promise<string | null> {
+  const db: any = await notion.databases.retrieve({ database_id: databaseId });
+  for (const { id } of db.data_sources ?? []) {
+    const ds: any = await notion.dataSources.retrieve({ data_source_id: id });
+    if (isWorkoutSchema(ds.properties)) return id;
+  }
+  return null;
 }
 
 /** Run fn with a Notion client for this user, getting a fresh access token once if it was rejected. */

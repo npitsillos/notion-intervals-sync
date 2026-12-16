@@ -58,18 +58,49 @@ Local dev: `cp .dev.vars.selfhost.example .dev.vars`, fill it in, then run `pnpm
 
 ## The Notion template
 
-Make a public Notion page containing one inline database with these properties (names matter, see `src/env.ts`):
+Two shapes work. The app finds the database by its properties: it needs **Date** and a **Sync** checkbox.
+
+### Full template (recommended): Plan · Sessions · Workouts
+
+One page with three inline databases:
+
+* **Workouts**: a library. Each workout is defined once, with its [Intervals.icu workout text](https://forum.intervals.icu/t/workout-builder/1163) in **Steps**.
+* **Plan**: one row per week (period, focus, planned hours).
+* **Sessions**: what actually gets synced. Each session has a **Date**, links to a **Workout** and a **Week**, and has a **Sync** checkbox.
+
+| Sessions property | Type | Notes |
+|---|---|---|
+| *(title)* | Title | Any name; the session name on your calendar |
+| Date | Date | Day, or day + time |
+| Sport | Select | Swim, Bike, Run, Brick, Strength… Falls back to the workout's Sport |
+| Workout | Relation → Workouts | Where Steps and duration come from |
+| Steps | Text | Optional. Overrides the workout's Steps for this session only |
+| Planned Duration (min) | Number | Used as a timed workout when there are no Steps |
+| Brick Run (min) | Number | Brick only: minutes of the run part |
+| Notes | Text | Goes into the description, before the steps |
+| Sync | Checkbox | Only ticked sessions are pushed |
+| Sync status | Text | Filled in by the app |
+
+How the workout is built: session **Steps** → otherwise the linked workout's **Steps** → otherwise a timed workout using **Planned Duration (min)** (or the workout's **Duration (min)**).
+
+**Bricks** become two workouts on Intervals.icu, a ride and a run. In Steps, a line that only says `Run` starts the run part. Without one, **Brick Run (min)** splits the planned duration.
+
+All three databases must live on the same page, so Notion re-links the relations when someone duplicates it. Share that page (not just Sessions) with the integration so the app can read the library. Self-hosters: `NOTION_DATABASE_ID` is the **Sessions** database.
+
+### Simple template: one database
 
 | Property | Type | Notes |
 |---|---|---|
-| Name | Title | Workout name |
+| *(title)* | Title | Workout name |
 | Date | Date | Day (or day + time) of the session |
 | Sport | Select | Ride, Run, Swim, Strength, Virtual Ride, Open Water… |
-| Workout | Text | [Intervals.icu workout text](https://forum.intervals.icu/t/workout-builder/1163), e.g. `- 10m 60%` |
+| Workout | Text | Intervals.icu workout text, e.g. `- 10m 60%` |
 | Sync | Checkbox | Only ticked pages are pushed |
 | Sync status | Text | Filled in by the app |
 
-Set this page as the template in your Notion integration (see below). Users who pick **Duplicate template** during sign-in get a copy, and the app finds it automatically.
+### Publishing the template
+
+Publish the page to the web with **Allow duplicate as template** turned on. Then use that URL as **Notion URL for optional template** in your public integration, and link it in the self-hosting steps. Users who pick **Duplicate template** during sign-in get a copy, and the app finds the Sessions database automatically.
 
 ## Setup
 

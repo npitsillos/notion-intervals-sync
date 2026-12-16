@@ -27,7 +27,8 @@ test("ticked page with date becomes an Intervals.icu workout", () => {
   );
   assert.equal(r.action, "upsert");
   if (r.action !== "upsert") return;
-  assert.deepEqual(r.event, {
+  assert.deepEqual(r.removeIds, []);
+  assert.deepEqual(r.events[0], {
     category: "WORKOUT",
     start_date_local: "2026-12-20T00:00:00",
     type: "Ride",
@@ -39,7 +40,7 @@ test("ticked page with date becomes an Intervals.icu workout", () => {
 
 test("datetime with timezone is trimmed to local time", () => {
   const r = pageToAction(page({ Date: date("2026-12-20T06:30:00.000+02:00"), Sync: check(true) }));
-  assert.equal(r.action === "upsert" && r.event.start_date_local, "2026-12-20T06:30:00");
+  assert.equal(r.action === "upsert" && r.events[0].start_date_local, "2026-12-20T06:30:00");
 });
 
 test("unticked, trashed, missing date, missing checkbox", () => {
