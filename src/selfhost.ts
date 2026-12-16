@@ -2,10 +2,10 @@
 // No OAuth, no D1, no pages. Credentials are Worker secrets (see wrangler.selfhost.jsonc).
 
 import { Client } from "@notionhq/client";
-import { verifyNotionSignature } from "./crypto.ts";
 import { apiKeyAuth, checkIntervals } from "./intervals.ts";
 import { extractNotionId } from "./mapping.ts";
 import { syncPage, type NotionEvent, type SyncTarget } from "./sync.ts";
+import { readNotionWebhook } from "./webhook.ts";
 
 export interface SelfHostEnv {
   NOTION_TOKEN: string; // internal integration secret (ntn_…)
@@ -61,6 +61,12 @@ async function handle(env: SelfHostEnv, event: NotionEvent): Promise<void> {
 async function health(env: SelfHostEnv): Promise<Response> {
   const missing = REQUIRED.filter((k) => !env[k]);
   const lines = missing.length ? [`✗ Missing secrets: ${missing.join(", ")}`] : ["✓ All secrets set"];
+  if (env.NOTION_WEBHOOK_TOKEN === "pending") {
+    lines.push(
+      "✗ Webhook not verified yet: run `npx wrangler tail -c wrangler.selfhost.jsonc`, add the webhook in Notion,",
+      "  paste the logged token into Notion's Verify dialog, then `npx wrangler secret put NOTION_WEBHOOK_TOKEN`.",
+    );
+  }
 
   try {
     await buildTarget(env);
@@ -86,25 +92,9 @@ export default {
     if (req.method === "GET" && url.pathname === "/") return health(env);
 
     if (req.method === "POST" && url.pathname === "/notion/events") {
-      const raw = await req.text();
-      let body: any;
-      try {
-        body = JSON.parse(raw);
-      } catch {
-        return new Response("bad json", { status: 400 });
-      }
-
-      // One-time subscription verification (arrives unsigned, before the token is set).
-      if (typeof body.verification_token === "string") {
-        console.log("NOTION VERIFICATION TOKEN:", body.verification_token);
-        return new Response("ok");
-      }
-
-      if (!(await verifyNotionSignature(raw, req.headers.get("X-Notion-Signature"), env.NOTION_WEBHOOK_TOKEN))) {
-        return new Response("bad signature", { status: 401 });
-      }
-
-      ctx.waitUntil(handle(env, body as NotionEvent));
+      const hook = await readNotionWebhook(req, env.NOTION_WEBHOOK_TOKEN);
+      if ("response" in hook) return hook.response;
+      ctx.waitUntil(handle(env, hook.event));
       return new Response("ok");
     }
 

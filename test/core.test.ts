@@ -86,3 +86,30 @@ test("session cookie verifies and rejects tampering", async () => {
   assert.equal(await readSession(s.replace("user1", "user2"), "s3cret"), null);
   assert.equal(await readSession(s, "other"), null);
 });
+
+test("events written only by any of our bots are ignored (no ping-pong between users)", async () => {
+  const { authoredOnlyBy } = await import("../src/sync.ts");
+  const ours = new Set(["botA", "botB"]);
+  const ev = (authors: { id: string; type: string }[]) => ({ id: "e", timestamp: "", workspace_id: "w", type: "page.properties_updated", authors });
+  assert.ok(authoredOnlyBy(ev([{ id: "botB", type: "bot" }]), ours));
+  assert.ok(authoredOnlyBy(ev([{ id: "botA", type: "bot" }, { id: "botB", type: "bot" }]), ours));
+  assert.ok(!authoredOnlyBy(ev([{ id: "botB", type: "bot" }, { id: "u1", type: "person" }]), ours));
+  assert.ok(!authoredOnlyBy(ev([{ id: "otherBot", type: "bot" }]), ours));
+  assert.ok(!authoredOnlyBy(ev([]), ours));
+});
+
+test("webhook reader: bad json 400, verification 200, bad signature 401, valid → event", async () => {
+  const { readNotionWebhook } = await import("../src/webhook.ts");
+  const post = (body: string, sig?: string) =>
+    new Request("https://x/notion/events", { method: "POST", body, headers: sig ? { "X-Notion-Signature": sig } : {} });
+  const token = "secret_abc";
+  const raw = '{"id":"e1","type":"page.created","workspace_id":"w1","entity":{"id":"p1","type":"page"}}';
+  const sig = "sha256=" + createHmac("sha256", token).update(raw).digest("hex");
+
+  const status = (r: any) => ("response" in r ? r.response.status : "event");
+  assert.equal(status(await readNotionWebhook(post("{oops"), token)), 400);
+  assert.equal(status(await readNotionWebhook(post('{"verification_token":"secret_x"}'), token)), 200);
+  assert.equal(status(await readNotionWebhook(post(raw, "sha256=bad"), token)), 401);
+  const ok = await readNotionWebhook(post(raw, sig), token);
+  assert.equal("event" in ok && ok.event.entity?.id, "p1");
+});

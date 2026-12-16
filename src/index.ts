@@ -1,11 +1,11 @@
-import { makeSession, randomId, readSession, safeEqual, verifyNotionSignature } from "./crypto.ts";
+import { makeSession, randomId, readSession, safeEqual } from "./crypto.ts";
 import { deleteUser, getUser, intervalsToken, saveIntervalsConnection, upsertNotionConnection } from "./db.ts";
 import type { Env } from "./env.ts";
 import { exchangeIntervalsCode, intervalsAuthorizeUrl, revokeIntervals } from "./intervals.ts";
 import { exchangeNotionCode, findWorkoutDatabase, notionAuthorizeUrl } from "./notion.ts";
 import { landingPage, messagePage, setupPage } from "./pages.ts";
 import { handleNotionEvent } from "./hosted-sync.ts";
-import type { NotionEvent } from "./sync.ts";
+import { readNotionWebhook } from "./webhook.ts";
 
 // ---- cookies -----------------------------------------------------------------
 
@@ -125,22 +125,10 @@ export default {
         }
 
         case "POST /notion/events": {
-          const raw = await req.text();
-          const body = JSON.parse(raw);
-
-          // One-time subscription verification: copy this token from `wrangler tail`,
-          // paste it into Notion's Verify dialog, and save it as NOTION_WEBHOOK_TOKEN.
-          if (typeof body.verification_token === "string") {
-            console.log("NOTION VERIFICATION TOKEN:", body.verification_token);
-            return new Response("ok");
-          }
-
-          if (!(await verifyNotionSignature(raw, req.headers.get("X-Notion-Signature"), env.NOTION_WEBHOOK_TOKEN))) {
-            return new Response("bad signature", { status: 401 });
-          }
-
+          const hook = await readNotionWebhook(req, env.NOTION_WEBHOOK_TOKEN);
+          if ("response" in hook) return hook.response;
           // Acknowledge fast; do the work after responding.
-          ctx.waitUntil(handleNotionEvent(env, body as NotionEvent));
+          ctx.waitUntil(handleNotionEvent(env, hook.event));
           return new Response("ok");
         }
 

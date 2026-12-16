@@ -5,7 +5,7 @@ import { intervalsToken, setIntervalsStatus, usersForWorkspace, type UserRow } f
 import type { Env } from "./env.ts";
 import { bearerAuth } from "./intervals.ts";
 import { withNotion as withUserNotion } from "./notion.ts";
-import { isPageEvent, syncPage, type NotionEvent, type SyncTarget } from "./sync.ts";
+import { authoredOnlyBy, isPageEvent, syncPage, type NotionEvent, type SyncTarget } from "./sync.ts";
 
 function userTarget(env: Env, user: UserRow): SyncTarget {
   return {
@@ -29,7 +29,12 @@ function userTarget(env: Env, user: UserRow): SyncTarget {
 
 export async function handleNotionEvent(env: Env, event: NotionEvent): Promise<void> {
   if (!isPageEvent(event)) return;
-  for (const user of await usersForWorkspace(env, event.workspace_id)) {
+  const users = await usersForWorkspace(env, event.workspace_id);
+
+  // Skip if only our bots (any user's connection in this workspace) made the change.
+  if (authoredOnlyBy(event, new Set(users.map((u) => u.notion_bot_id)))) return;
+
+  for (const user of users) {
     if (user.intervals_status !== "connected") continue;
     await syncPage(userTarget(env, user), event);
   }

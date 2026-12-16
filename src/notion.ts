@@ -1,5 +1,5 @@
 import { APIErrorCode, Client, isNotionClientError } from "@notionhq/client";
-import { notionRefreshToken, notionToken, saveNotionTokens, type UserRow } from "./db.ts";
+import { getUser, notionRefreshToken, notionToken, saveNotionTokens, type UserRow } from "./db.ts";
 import { PROPS, type Env } from "./env.ts";
 
 export function notionAuthorizeUrl(env: Env, state: string): string {
@@ -63,22 +63,50 @@ export async function findWorkoutDatabase(
   return { databaseId: null, dataSourceId: null };
 }
 
-/** Run fn with a Notion client for this user, refreshing the access token once if it was rejected. */
+/** Run fn with a Notion client for this user, getting a fresh access token once if it was rejected. */
 export async function withNotion<T>(env: Env, user: UserRow, fn: (n: Client) => Promise<T>): Promise<T> {
+  const token = await notionToken(env, user);
   try {
-    return await fn(new Client({ auth: await notionToken(env, user) }));
+    return await fn(new Client({ auth: token }));
   } catch (err) {
     if (!(isNotionClientError(err) && err.code === APIErrorCode.Unauthorized)) throw err;
-    const refresh = await notionRefreshToken(env, user);
-    if (!refresh) throw err;
+    const fresh = await freshNotionToken(env, user.id, token);
+    if (!fresh) throw err;
+    return fn(new Client({ auth: fresh }));
+  }
+}
+
+/**
+ * A working access token after `stale` was rejected. Webhook events run concurrently, so another
+ * request may already have refreshed (and so invalidated the refresh token we hold): always check
+ * the stored token before refreshing, and again if our refresh fails.
+ */
+async function freshNotionToken(env: Env, userId: string, stale: string): Promise<string | null> {
+  const stored = async () => {
+    const row = await getUser(env, userId);
+    return row ? { row, access: await notionToken(env, row) } : null;
+  };
+
+  const current = await stored();
+  if (!current) return null; // user disconnected meanwhile
+  if (current.access !== stale) return current.access; // someone else already refreshed
+
+  const refresh = await notionRefreshToken(env, current.row);
+  if (!refresh) return null;
+  try {
     const res: any = await new Client().oauth.token({
       client_id: env.NOTION_CLIENT_ID,
       client_secret: env.NOTION_CLIENT_SECRET,
       grant_type: "refresh_token",
       refresh_token: refresh,
     });
-    await saveNotionTokens(env, user.id, res.access_token, res.refresh_token ?? refresh);
-    return fn(new Client({ auth: res.access_token }));
+    await saveNotionTokens(env, userId, res.access_token, res.refresh_token ?? refresh);
+    return res.access_token;
+  } catch (err) {
+    // Lost the race between our two reads: use the token the winner saved.
+    const after = await stored();
+    if (after && after.access !== stale) return after.access;
+    throw err;
   }
 }
 

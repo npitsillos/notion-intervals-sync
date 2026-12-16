@@ -44,10 +44,14 @@ export function isPageEvent(event: NotionEvent): boolean {
   return PAGE_EVENTS.has(event.type) && event.entity?.type === "page";
 }
 
-/** Changes made by our own bot (e.g. writing "Sync status") must not trigger another sync. */
-export function authoredOnlyBy(event: NotionEvent, botId: string): boolean {
+/**
+ * Changes made by our own bots (e.g. writing "Sync status") must not trigger another sync.
+ * Pass every bot id of ours that can see the page: with one id per user, two users sharing a
+ * database would answer each other's status writes forever.
+ */
+export function authoredOnlyBy(event: NotionEvent, botIds: ReadonlySet<string>): boolean {
   const authors = event.authors ?? [];
-  return authors.length > 0 && authors.every((a) => a.type === "bot" && a.id === botId);
+  return authors.length > 0 && authors.every((a) => a.type === "bot" && botIds.has(a.id));
 }
 
 function stamp(): string {
@@ -56,7 +60,7 @@ function stamp(): string {
 
 /** Apply one webhook event to one target. Never throws: failures are logged. */
 export async function syncPage(target: SyncTarget, event: NotionEvent): Promise<void> {
-  if (!isPageEvent(event) || authoredOnlyBy(event, target.botId)) return;
+  if (!isPageEvent(event) || authoredOnlyBy(event, new Set([target.botId]))) return;
   try {
     await run(target, event);
   } catch (err) {
