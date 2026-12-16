@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
 import { decrypt, encrypt, makeSession, readSession, verifyNotionSignature } from "../src/crypto.ts";
-import { isInWorkoutDb, pageToAction, sportToType } from "../src/mapping.ts";
+import { pageToAction, sportToType } from "../src/mapping.ts";
 
 const page = (props: Record<string, any>, extra: Record<string, any> = {}) => ({
   id: "1a2b3c4d-0000-0000-0000-000000000001",
@@ -56,12 +56,6 @@ test("sport mapping", () => {
   assert.equal(sportToType("Strength"), "WeightTraining");
   assert.equal(sportToType("Rowing"), "Rowing");
   assert.equal(sportToType(""), "Ride");
-});
-
-test("parent matching ignores dashes", () => {
-  assert.ok(isInWorkoutDb({ type: "database_id", database_id: "abc-def" }, "abcdef", null));
-  assert.ok(isInWorkoutDb({ type: "data_source_id", data_source_id: "x-1", database_id: "zzz" }, "nope", "x1"));
-  assert.ok(!isInWorkoutDb({ type: "page_id", page_id: "abc" }, "abcdef", "x1"));
 });
 
 test("Notion signature matches Node's HMAC", async () => {

@@ -46,8 +46,7 @@ function fakeTarget(statuses: string[]): SyncTarget {
   return {
     label: "test",
     botId: BOT,
-    databaseId: "db1",
-    dataSourceId: null,
+    scopeId: null,
     intervalsAuth: async () => apiKeyAuth("k3y"),
     withNotion: (fn) => fn(notion),
     onIntervalsAuthError: async () => "bad key",

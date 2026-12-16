@@ -36,7 +36,7 @@ You need a free Cloudflare account and about 10 minutes.
 
 1. **Workout database.** Build the database described in [The Notion template](#the-notion-template), or duplicate the template.
 2. **Notion internal integration.** At https://www.notion.so/profile/integrations click **New integration**, choose type **Internal**, and enable "Read content" and "Update content". Copy the secret.
-   Then open your workout database page → **•••** → **Connections** → add your integration.
+   Then open the page that holds your Seasons and Workouts → **•••** → **Connections** → add your integration.
 3. **Intervals.icu API key.** Go to **Settings → Developer Settings** and generate an API key.
 4. **Deploy.**
 
@@ -45,7 +45,7 @@ You need a free Cloudflare account and about 10 minutes.
    pnpm wrangler login
    C="-c wrangler.selfhost.jsonc"
    pnpm wrangler secret put NOTION_TOKEN $C           # the integration secret
-   pnpm wrangler secret put NOTION_DATABASE_ID $C     # the database URL or id
+   pnpm wrangler secret put NOTION_SEASONS_ID $C      # optional: your Seasons database URL or id
    pnpm wrangler secret put INTERVALS_API_KEY $C
    echo pending | pnpm wrangler secret put NOTION_WEBHOOK_TOKEN $C   # replaced in step 6
    pnpm deploy:self
@@ -85,7 +85,7 @@ How the workout is built: session **Steps** → otherwise the linked workout's *
 
 **Bricks** become two workouts on Intervals.icu, a ride and a run. In Steps, a line that only says `Run` starts the run part. Without one, **Brick Run (min)** splits the planned duration.
 
-All three databases must live on the same page, so Notion re-links the relations when someone duplicates it. Share that page (not just Sessions) with the integration so the app can read the library. Self-hosters: `NOTION_DATABASE_ID` is the **Sessions** database.
+All three databases must live on the same page, so Notion re-links the relations when someone duplicates it. Share that page (not just Sessions) with the integration so the app can read the library. Self-hosters: nothing to configure per season. Any shared table with **Date** and **Sync** columns is a Sessions table, so each new season syncs by itself. Set `NOTION_SEASONS_ID` to your **Seasons** database to sync only sessions inside it (the older `NOTION_DATABASE_ID` still works the same way).
 
 ### Simple template: one database
 

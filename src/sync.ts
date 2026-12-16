@@ -5,15 +5,16 @@ import { APIErrorCode, isNotionClientError, type Client } from "@notionhq/client
 import { deleteWorkouts, IntervalsAuthError, upsertWorkouts } from "./intervals.ts";
 import {
   allEventIds,
-  isInWorkoutDb,
+  isWorkoutSchema,
   libraryWorkout,
+  linkedWorkoutCount,
   linkedWorkoutId,
   pageToAction,
   propChecked,
   type LibraryWorkout,
 } from "./mapping.ts";
 import { PROPS } from "./env.ts";
-import { writeStatus } from "./notion.ts";
+import { isUnderScope, writeStatus } from "./notion.ts";
 
 export interface NotionEvent {
   id: string;
@@ -25,14 +26,17 @@ export interface NotionEvent {
   data?: { parent?: { id: string; type: string } };
 }
 
-/** One Notion workout database ↔ one Intervals.icu calendar. */
+/** One Notion connection's Sessions tables ↔ one Intervals.icu calendar. */
 export interface SyncTarget {
   /** For logs only. */
   label: string;
   /** Our integration's bot user id. Events authored only by it are ignored. */
   botId: string;
-  databaseId: string | null;
-  dataSourceId: string | null;
+  /**
+   * Only sync Sessions tables inside this database, data source or page (e.g. Seasons), or that
+   * table itself. null: any table with Date + Sync that the connection can see.
+   */
+  scopeId: string | null;
   /** Authorization header for Intervals.icu, or null if not connected. */
   intervalsAuth(): Promise<string | null>;
   /** Run fn with an authenticated Notion client. */
@@ -91,7 +95,10 @@ async function run(target: SyncTarget, event: NotionEvent): Promise<void> {
   await target.withNotion(async (notion) => {
     const page = await retrieveIfShared(notion, pageId);
     if (!page) return;
-    if (!isInWorkoutDb(page.parent, target.databaseId, target.dataSourceId)) return;
+    // A Sessions table is any table with Date + Sync (page properties mirror the table's).
+    // That keeps Plan, Workouts and Seasons rows out, and picks up each new season by itself.
+    if (!isWorkoutSchema(page.properties)) return;
+    if (!(await isUnderScope(notion, target.botId, page.parent, target.scopeId))) return;
 
     // Only follow the link to the library when we're actually going to upsert.
     const libId = propChecked(page.properties?.[PROPS.sync]) ? linkedWorkoutId(page) : null;
@@ -104,7 +111,8 @@ async function run(target: SyncTarget, event: NotionEvent): Promise<void> {
         await upsertWorkouts(auth, result.events);
         if (result.removeIds.length) await deleteWorkouts(auth, result.removeIds);
         const what = result.events.length > 1 ? " (ride + run)" : "";
-        await writeStatus(notion, pageId, `✓ On Intervals.icu${what} · ${stamp()}`);
+        const extra = libId && linkedWorkoutCount(page) > 1 ? " · ⚠ more than one workout linked, used the first" : "";
+        await writeStatus(notion, pageId, `✓ On Intervals.icu${what} · ${stamp()}${extra}`);
       } else if (result.action === "remove") {
         await deleteWorkouts(auth, allEventIds(pageId));
         if (result.reason === "sync unticked") await writeStatus(notion, pageId, "Not synced");

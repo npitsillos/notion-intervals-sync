@@ -1,7 +1,7 @@
 import { APIErrorCode, Client, isNotionClientError } from "@notionhq/client";
 import { getUser, notionRefreshToken, notionToken, saveNotionTokens, type UserRow } from "./db.ts";
 import { PROPS, type Env } from "./env.ts";
-import { isWorkoutSchema } from "./mapping.ts";
+import { isWorkoutSchema, pageTitle } from "./mapping.ts";
 
 export function notionAuthorizeUrl(env: Env, state: string): string {
   const u = new URL("https://api.notion.com/v1/oauth/authorize");
@@ -32,45 +32,120 @@ export async function exchangeNotionCode(env: Env, code: string) {
   };
 }
 
+/** Notion ids compare equal with or without dashes, in any case. */
+const norm = (id: string | null | undefined) => (id ?? "").replace(/-/g, "").toLowerCase();
+
 /**
- * Find the workout database. Preferred: the copy of our template the user duplicated during
- * OAuth. The full template holds several databases (Plan, Sessions, Workouts), so pick the one
- * whose schema is a workout database, not the first. Fallback: any shared data source that is.
+ * What to remember for a new hosted connection. scopeId limits syncing to Sessions tables inside
+ * the template copy the user duplicated during OAuth (null: any Sessions table they shared).
+ * dataSourceId is just one Sessions table we could see, so the account page can say "found".
  */
-export async function findWorkoutDatabase(
+export async function findSessions(
   accessToken: string,
   duplicatedTemplateId: string | null | undefined,
-): Promise<{ databaseId: string | null; dataSourceId: string | null }> {
+): Promise<{ scopeId: string | null; dataSourceId: string | null }> {
   const notion = new Client({ auth: accessToken });
-
-  if (duplicatedTemplateId) {
-    const children: any = await notion.blocks.children.list({ block_id: duplicatedTemplateId, page_size: 100 });
-    for (const block of children.results.filter((b: any) => b.type === "child_database")) {
-      const found = await workoutDataSource(notion, block.id);
-      if (found) return { databaseId: block.id, dataSourceId: found };
-    }
-  }
-
-  const found: any = await notion.search({
-    filter: { property: "object", value: "data_source" },
-    page_size: 50,
-  } as any);
-  for (const ds of found.results ?? []) {
-    if (isWorkoutSchema(ds.properties)) {
-      return { databaseId: ds.parent?.database_id ?? null, dataSourceId: ds.id };
-    }
-  }
-  return { databaseId: null, dataSourceId: null };
+  const scopeId = duplicatedTemplateId ?? null;
+  const [first] = await sessionsTables(notion, scopeId, `connect:${accessToken.slice(-8)}`, 1);
+  return { scopeId, dataSourceId: first?.id ?? null };
 }
 
-/** The id of this database's data source that has the workout properties, if any. */
-export async function workoutDataSource(notion: Client, databaseId: string): Promise<string | null> {
-  const db: any = await notion.databases.retrieve({ database_id: databaseId });
-  for (const { id } of db.data_sources ?? []) {
-    const ds: any = await notion.dataSources.retrieve({ data_source_id: id });
-    if (isWorkoutSchema(ds.properties)) return id;
+/**
+ * Sessions tables this connection can see (data sources with Date + Sync), inside scopeId if set.
+ * Notion search is eventually consistent: a table shared seconds ago may be missing.
+ */
+export async function sessionsTables(
+  notion: Client,
+  scopeId: string | null,
+  cacheKey: string,
+  limit = 20,
+): Promise<{ id: string; label: string }[]> {
+  const found: any = await notion.search({
+    filter: { property: "object", value: "data_source" },
+    page_size: 100,
+  } as any);
+  const out: { id: string; label: string }[] = [];
+  for (const ds of found.results ?? []) {
+    if (out.length >= limit) break;
+    if (!isWorkoutSchema(ds.properties)) continue;
+    const parent = { type: "data_source_id", data_source_id: ds.id, database_id: ds.parent?.database_id };
+    if (!(await isUnderScope(notion, cacheKey, parent, scopeId))) continue;
+    out.push({ id: ds.id, label: await tableLabel(notion, ds) });
   }
-  return null;
+  return out;
+}
+
+/** "Season page › Sessions", so tables that are all called Sessions can be told apart. */
+async function tableLabel(notion: Client, ds: any): Promise<string> {
+  const name = (ds.title ?? []).map((t: any) => t.plain_text ?? "").join("") || "Untitled";
+  try {
+    const db: any = await notion.databases.retrieve({ database_id: ds.parent.database_id });
+    if (db.parent?.type !== "page_id") return name;
+    const page: any = await notion.pages.retrieve({ page_id: db.parent.page_id });
+    const title = pageTitle(page.properties ?? {});
+    return title ? `${title} › ${name}` : name;
+  } catch {
+    return name;
+  }
+}
+
+// Where a table sits rarely changes, so remember the answer for a while. Keyed per connection:
+// two connections can see different parts of the same workspace.
+const scopeCache = new Map<string, { at: number; ok: Promise<boolean> }>();
+const SCOPE_TTL_MS = 10 * 60_000;
+
+/**
+ * Is a page with this parent inside scopeId (a database, data source or page, at any depth)?
+ * Always true without a scope. Walks up the parents: Sessions table → season page → Seasons…
+ */
+export function isUnderScope(notion: Client, cacheKey: string, parent: any, scopeId: string | null): Promise<boolean> {
+  if (!scopeId) return Promise.resolve(true);
+  const table = norm(parent?.data_source_id ?? parent?.database_id);
+  if (!table) return Promise.resolve(false); // not a database row
+  const key = `${cacheKey}:${table}:${norm(scopeId)}`;
+  const hit = scopeCache.get(key);
+  if (hit && Date.now() - hit.at < SCOPE_TTL_MS) return hit.ok;
+  const ok = walkUp(notion, parent, norm(scopeId));
+  scopeCache.set(key, { at: Date.now(), ok });
+  ok.catch(() => scopeCache.delete(key)); // don't cache failures
+  return ok;
+}
+
+async function walkUp(notion: Client, parent: any, scope: string): Promise<boolean> {
+  for (let hop = 0; parent && hop < 12; hop++) {
+    const ids = [parent.data_source_id, parent.database_id, parent.page_id, parent.block_id].map(norm);
+    if (ids.includes(scope)) return true;
+    try {
+      parent = await parentOf(notion, parent);
+    } catch (err) {
+      // Above what's shared with us: the scope can't be up there.
+      if (
+        isNotionClientError(err) &&
+        [APIErrorCode.ObjectNotFound, APIErrorCode.RestrictedResource].includes(err.code as any)
+      ) {
+        return false;
+      }
+      throw err;
+    }
+  }
+  return false;
+}
+
+async function parentOf(notion: Client, p: any): Promise<any> {
+  switch (p.type) {
+    case "data_source_id":
+      // A row's parent names its database too, which saves a call.
+      if (p.database_id) return ((await notion.databases.retrieve({ database_id: p.database_id })) as any).parent;
+      return ((await notion.dataSources.retrieve({ data_source_id: p.data_source_id })) as any).parent;
+    case "database_id":
+      return ((await notion.databases.retrieve({ database_id: p.database_id })) as any).parent;
+    case "page_id":
+      return ((await notion.pages.retrieve({ page_id: p.page_id })) as any).parent;
+    case "block_id":
+      return ((await notion.blocks.retrieve({ block_id: p.block_id })) as any).parent;
+    default:
+      return null; // workspace: the top
+  }
 }
 
 /** Run fn with a Notion client for this user, getting a fresh access token once if it was rejected. */

@@ -98,6 +98,12 @@ export function libraryWorkout(page: PageLike): LibraryWorkout {
   };
 }
 
+/** How many library workouts a session links to. Only the first is used. */
+export function linkedWorkoutCount(page: PageLike): number {
+  const rel = page.properties?.[PROPS.workoutLink];
+  return rel?.type === "relation" ? (rel.relation?.length ?? 0) : 0;
+}
+
 /** Id of the library workout a session links to, if any. */
 export function linkedWorkoutId(page: PageLike): string | null {
   const rel = page.properties?.[PROPS.workoutLink];
@@ -200,15 +206,6 @@ export function pageToAction(page: PageLike, library: LibraryWorkout | null = nu
 /** A database is a workout database if it has a date and the Sync checkbox. */
 export function isWorkoutSchema(properties: Record<string, unknown> | undefined): boolean {
   return Boolean(properties && PROPS.date in properties && PROPS.sync in properties);
-}
-
-/** Accepts the page if its parent is the user's workout database / data source. */
-export function isInWorkoutDb(parent: any, databaseId: string | null, dataSourceId: string | null): boolean {
-  const norm = (s?: string | null) => (s ?? "").replace(/-/g, "");
-  if (!parent) return false;
-  if (databaseId && norm(parent.database_id) === norm(databaseId)) return true;
-  if (dataSourceId && norm(parent.data_source_id) === norm(dataSourceId)) return true;
-  return false;
 }
 
 /**

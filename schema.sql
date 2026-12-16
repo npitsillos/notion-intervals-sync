@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   notion_workspace_name TEXT,
   notion_access_token   TEXT NOT NULL,             -- encrypted (AES-GCM)
   notion_refresh_token  TEXT,                      -- encrypted
-  notion_database_id    TEXT,                      -- the workout database
-  notion_data_source_id TEXT,
+  notion_database_id    TEXT,                      -- sync scope: duplicated template page (or a Sessions db)
+  notion_data_source_id TEXT,                      -- a Sessions table seen at connect time
   intervals_athlete_id  TEXT,
   intervals_athlete_name TEXT,
   intervals_token       TEXT,                      -- encrypted

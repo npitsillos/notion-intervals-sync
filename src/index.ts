@@ -2,7 +2,7 @@ import { makeSession, randomId, readSession, safeEqual } from "./crypto.ts";
 import { deleteUser, getUser, intervalsToken, saveIntervalsConnection, upsertNotionConnection } from "./db.ts";
 import type { Env } from "./env.ts";
 import { exchangeIntervalsCode, intervalsAuthorizeUrl, revokeIntervals } from "./intervals.ts";
-import { exchangeNotionCode, findWorkoutDatabase, notionAuthorizeUrl } from "./notion.ts";
+import { exchangeNotionCode, findSessions, notionAuthorizeUrl } from "./notion.ts";
 import { landingPage, messagePage, setupPage } from "./pages.ts";
 import { handleNotionEvent } from "./hosted-sync.ts";
 import { readNotionWebhook } from "./webhook.ts";
@@ -69,14 +69,14 @@ export default {
           if (!stateOk(req, url)) return messagePage(env, "Link expired", "Please start again.", 400);
 
           const tok = await exchangeNotionCode(env, url.searchParams.get("code") ?? "");
-          const { databaseId, dataSourceId } = await findWorkoutDatabase(tok.access_token, tok.duplicated_template_id);
+          const { scopeId, dataSourceId } = await findSessions(tok.access_token, tok.duplicated_template_id);
           const userId = await upsertNotionConnection(env, {
             botId: tok.bot_id,
             workspaceId: tok.workspace_id,
             workspaceName: tok.workspace_name,
             accessToken: tok.access_token,
             refreshToken: tok.refresh_token ?? null,
-            databaseId,
+            databaseId: scopeId,
             dataSourceId,
           });
           return redirect("/account", [

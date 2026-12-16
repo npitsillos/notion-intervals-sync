@@ -1,57 +1,54 @@
-// Self-hosted, single-user Worker: one Notion database → one Intervals.icu account.
-// No OAuth, no D1, no pages. Credentials are Worker secrets (see wrangler.selfhost.jsonc).
+// Self-hosted, single-user Worker: your Notion Sessions tables → one Intervals.icu account.
+// No OAuth, no D1, no pages. Credentials are secrets / environment variables.
 
 import { Client } from "@notionhq/client";
 import { apiKeyAuth, checkIntervals } from "./intervals.ts";
 import { PROPS } from "./env.ts";
 import { extractNotionId } from "./mapping.ts";
-import { workoutDataSource } from "./notion.ts";
+import { sessionsTables } from "./notion.ts";
 import { syncPage, type NotionEvent, type SyncTarget } from "./sync.ts";
 import { readNotionWebhook } from "./webhook.ts";
 
 export interface SelfHostEnv {
   NOTION_TOKEN: string; // internal integration secret (ntn_…)
-  NOTION_DATABASE_ID: string; // database id or its URL
   NOTION_WEBHOOK_TOKEN: string; // verification_token from Notion's one-time POST
   INTERVALS_API_KEY: string; // Intervals.icu → Settings → Developer Settings
+  /** Optional: only sync Sessions tables inside this database or page (your Seasons database). */
+  NOTION_SEASONS_ID?: string;
+  /** Older name for NOTION_SEASONS_ID. A single Sessions database id still works. */
+  NOTION_DATABASE_ID?: string;
 }
 
-export const REQUIRED: (keyof SelfHostEnv)[] = [
-  "NOTION_TOKEN",
-  "NOTION_DATABASE_ID",
-  "NOTION_WEBHOOK_TOKEN",
-  "INTERVALS_API_KEY",
-];
+export const REQUIRED: (keyof SelfHostEnv)[] = ["NOTION_TOKEN", "NOTION_WEBHOOK_TOKEN", "INTERVALS_API_KEY"];
 
-// The bot id and data source id never change, so look them up once per isolate.
-let lookup: Promise<{ databaseId: string; botId: string; dataSourceId: string | null }> | undefined;
+/** The configured scope id, null if none, or an error if it isn't a Notion id. */
+function scopeOf(env: SelfHostEnv): string | null {
+  const raw = (env.NOTION_SEASONS_ID || env.NOTION_DATABASE_ID || "").trim();
+  if (!raw) return null;
+  const id = extractNotionId(raw);
+  if (!id) throw new Error("NOTION_SEASONS_ID is not a Notion id or URL");
+  return id;
+}
 
-function resolve(env: SelfHostEnv, notion: Client) {
-  if (!lookup) {
-    lookup = (async () => {
-      const databaseId = extractNotionId(env.NOTION_DATABASE_ID ?? "");
-      if (!databaseId) throw new Error("NOTION_DATABASE_ID is not a Notion database id or URL");
-      const [me, dataSourceId]: any[] = await Promise.all([notion.users.me({}), workoutDataSource(notion, databaseId)]);
-      if (!dataSourceId) {
-        throw new Error(
-          `NOTION_DATABASE_ID has no "${PROPS.date}" and "${PROPS.sync}" properties. With the full template, use the Sessions database, not Plan or Workouts`,
-        );
-      }
-      return { databaseId, botId: me.id, dataSourceId };
-    })();
-    lookup.catch(() => (lookup = undefined)); // don't cache failures: retry on the next request
+// The bot id never changes, so look it up once per isolate.
+let botLookup: Promise<string> | undefined;
+
+function botId(notion: Client): Promise<string> {
+  if (!botLookup) {
+    botLookup = notion.users.me({}).then((me: any) => me.id);
+    botLookup.catch(() => (botLookup = undefined)); // don't cache failures: retry on the next request
   }
-  return lookup;
+  return botLookup;
 }
 
-async function buildTarget(env: SelfHostEnv): Promise<SyncTarget> {
+async function buildTarget(env: SelfHostEnv): Promise<SyncTarget & { notion: Client }> {
   const notion = new Client({ auth: env.NOTION_TOKEN });
-  const { databaseId, botId, dataSourceId } = await resolve(env, notion);
+  const scopeId = scopeOf(env);
   return {
     label: "self-hosted",
-    botId,
-    databaseId,
-    dataSourceId,
+    botId: await botId(notion),
+    scopeId,
+    notion,
     intervalsAuth: async () => apiKeyAuth(env.INTERVALS_API_KEY),
     withNotion: (fn) => fn(notion),
     onIntervalsAuthError: async () => "Intervals.icu rejected the API key. Update the INTERVALS_API_KEY secret.",
@@ -72,16 +69,26 @@ async function health(env: SelfHostEnv): Promise<Response> {
   const lines = missing.length ? [`✗ Missing secrets: ${missing.join(", ")}`] : ["✓ All secrets set"];
   if (env.NOTION_WEBHOOK_TOKEN === "pending") {
     lines.push(
-      "✗ Webhook not verified yet: run `pnpm wrangler tail -c wrangler.selfhost.jsonc`, add the webhook in Notion,",
-      "  paste the logged token into Notion's Verify dialog, then `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN -c wrangler.selfhost.jsonc`.",
+      "✗ Webhook not verified yet: add the webhook in Notion, find the verification token in this app's logs,",
+      "  paste it into Notion's Verify dialog, then set NOTION_WEBHOOK_TOKEN to it and restart the app.",
     );
   }
 
   try {
-    await buildTarget(env);
-    lines.push("✓ Notion: token works and the database is shared with the integration");
+    const target = await buildTarget(env);
+    const tables = await sessionsTables(target.notion, target.scopeId, `health:${target.botId}`);
+    const where = target.scopeId ? " inside NOTION_SEASONS_ID" : "";
+    if (tables.length) {
+      lines.push(`✓ Notion: token works; ${tables.length} Sessions table(s)${where}:`);
+      for (const t of tables) lines.push(`    ${t.label}`);
+    } else {
+      lines.push(
+        `✗ Notion: token works, but no table with "${PROPS.date}" and "${PROPS.sync}" columns${where} is shared with`,
+        "  your integration. Share the page holding your Seasons and Workouts (••• → Connections).",
+      );
+    }
   } catch (err) {
-    lines.push(`✗ Notion: ${String(err)}  (is the database shared with your integration? ••• → Connections)`);
+    lines.push(`✗ Notion: ${String(err)}`);
   }
 
   try {

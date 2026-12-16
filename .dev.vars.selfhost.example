@@ -1,4 +1,5 @@
 NOTION_TOKEN=
-NOTION_DATABASE_ID=
 NOTION_WEBHOOK_TOKEN=
 INTERVALS_API_KEY=
+# Optional: only sync sessions inside your Seasons database (id or URL).
+NOTION_SEASONS_ID=

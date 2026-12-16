@@ -8,7 +8,7 @@
 
   // No D1, no vars. Secrets (pnpm wrangler secret put NAME -c wrangler.selfhost.jsonc):
   //   NOTION_TOKEN          internal integration secret
-  //   NOTION_DATABASE_ID    workout database id (or its URL)
   //   NOTION_WEBHOOK_TOKEN  the verification_token from Notion's one-time POST
   //   INTERVALS_API_KEY     Intervals.icu → Settings → Developer Settings
+  //   NOTION_SEASONS_ID     optional: only sync sessions inside this database (your Seasons), id or URL
 }

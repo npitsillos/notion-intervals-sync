@@ -11,8 +11,8 @@ function userTarget(env: Env, user: UserRow): SyncTarget {
   return {
     label: `user ${user.id}`,
     botId: user.notion_bot_id,
-    databaseId: user.notion_database_id,
-    dataSourceId: user.notion_data_source_id,
+    // Holds the duplicated template page (new connections) or a Sessions database (older ones).
+    scopeId: user.notion_database_id,
     async intervalsAuth() {
       const token = await intervalsToken(env, user);
       return token ? bearerAuth(token) : null;

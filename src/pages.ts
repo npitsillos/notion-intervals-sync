@@ -216,8 +216,8 @@ export function setupPage(env: Env, user: UserRow): Response {
   const notionStep = dbOk
     ? `<p class="ok">✓ Connected to ${esc(user.notion_workspace_name ?? "your workspace")}</p>`
     : `<p class="warn">Connected, but no workout database found.</p>
-       <p>Reconnect and choose <b>Duplicate template</b>, or share a database that has
-       <code>Date</code>, <code>Workout</code> and <code>Sync</code> properties.</p>
+       <p>Reconnect and choose <b>Duplicate template</b>, or share a page whose sessions table has
+       <code>Date</code> and <code>Sync</code> properties.</p>
        <a class="btn secondary" href="/connect/notion">Reconnect Notion</a>`;
 
   const icuStep =
