@@ -1,4 +1,4 @@
-// Self-hosted, single-user deployment. Use with: npm run deploy:self
+// Self-hosted, single-user deployment. Use with: pnpm deploy:self
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "notion-intervals-sync-personal",
@@ -6,7 +6,7 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true }
 
-  // No D1, no vars. Secrets (npx wrangler secret put NAME -c wrangler.selfhost.jsonc):
+  // No D1, no vars. Secrets (pnpm wrangler secret put NAME -c wrangler.selfhost.jsonc):
   //   NOTION_TOKEN          internal integration secret
   //   NOTION_DATABASE_ID    workout database id (or its URL)
   //   NOTION_WEBHOOK_TOKEN  the verification_token from Notion's one-time POST

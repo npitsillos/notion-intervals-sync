@@ -63,8 +63,8 @@ async function health(env: SelfHostEnv): Promise<Response> {
   const lines = missing.length ? [`✗ Missing secrets: ${missing.join(", ")}`] : ["✓ All secrets set"];
   if (env.NOTION_WEBHOOK_TOKEN === "pending") {
     lines.push(
-      "✗ Webhook not verified yet: run `npx wrangler tail -c wrangler.selfhost.jsonc`, add the webhook in Notion,",
-      "  paste the logged token into Notion's Verify dialog, then `npx wrangler secret put NOTION_WEBHOOK_TOKEN`.",
+      "✗ Webhook not verified yet: run `pnpm wrangler tail -c wrangler.selfhost.jsonc`, add the webhook in Notion,",
+      "  paste the logged token into Notion's Verify dialog, then `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN -c wrangler.selfhost.jsonc`.",
     );
   }
 

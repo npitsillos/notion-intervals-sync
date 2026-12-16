@@ -11,7 +11,7 @@
     "SUPPORT_URL": "https://ko-fi.com/YOUR-NAME"
   },
 
-  // Create with: npx wrangler d1 create notion-intervals-sync  (then paste the id here)
+  // Create with: pnpm wrangler d1 create notion-intervals-sync  (then paste the id here)
   "d1_databases": [
     {
       "binding": "DB",
@@ -20,7 +20,7 @@
     }
   ]
 
-  // Secrets (set with `npx wrangler secret put NAME`, never commit them):
+  // Secrets (set with `pnpm wrangler secret put NAME`, never commit them):
   //   NOTION_CLIENT_ID, NOTION_CLIENT_SECRET
   //   NOTION_WEBHOOK_TOKEN      the verification_token from Notion's one-time POST
   //   INTERVALS_CLIENT_ID, INTERVALS_CLIENT_SECRET

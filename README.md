@@ -41,20 +41,20 @@ You need a free Cloudflare account and about 10 minutes.
 4. **Deploy.**
 
    ```bash
-   npm install
-   npx wrangler login
+   pnpm install
+   pnpm wrangler login
    C="-c wrangler.selfhost.jsonc"
-   npx wrangler secret put NOTION_TOKEN $C           # the integration secret
-   npx wrangler secret put NOTION_DATABASE_ID $C     # the database URL or id
-   npx wrangler secret put INTERVALS_API_KEY $C
-   echo pending | npx wrangler secret put NOTION_WEBHOOK_TOKEN $C   # replaced in step 6
-   npm run deploy:self
+   pnpm wrangler secret put NOTION_TOKEN $C           # the integration secret
+   pnpm wrangler secret put NOTION_DATABASE_ID $C     # the database URL or id
+   pnpm wrangler secret put INTERVALS_API_KEY $C
+   echo pending | pnpm wrangler secret put NOTION_WEBHOOK_TOKEN $C   # replaced in step 6
+   pnpm deploy:self
    ```
 
 5. **Check.** Open the Worker URL. It prints a ✓/✗ line for your secrets, Notion and Intervals.icu.
-6. **Webhook.** Follow [step 4 of the hosted setup](#4-verify-the-notion-webhook-once-ever), but run `npx wrangler tail $C` and `npx wrangler secret put NOTION_WEBHOOK_TOKEN $C`, and add the webhook in your *internal* integration.
+6. **Webhook.** Follow [step 4 of the hosted setup](#4-verify-the-notion-webhook-once-ever), but run `pnpm wrangler tail $C` and `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN $C`, and add the webhook in your *internal* integration.
 
-Local dev: `cp .dev.vars.selfhost.example .dev.vars`, fill it in, then run `npm run dev:self`.
+Local dev: `cp .dev.vars.selfhost.example .dev.vars`, fill it in, then run `pnpm dev:self`.
 
 ## The Notion template
 
@@ -93,10 +93,10 @@ At https://www.notion.so/profile/integrations → **New integration** → type *
 ### 3. Cloudflare
 
 ```bash
-npm install
-npx wrangler login
-npx wrangler d1 create notion-intervals-sync      # paste database_id into wrangler.jsonc
-npm run db:init                                    # creates the users table
+pnpm install
+pnpm wrangler login
+pnpm wrangler d1 create notion-intervals-sync      # paste database_id into wrangler.jsonc
+pnpm db:init                                    # creates the users table
 ```
 
 Edit `wrangler.jsonc`: set `APP_URL` (your workers.dev URL or custom domain, no trailing slash) and `SUPPORT_URL`.
@@ -104,23 +104,23 @@ Edit `wrangler.jsonc`: set `APP_URL` (your workers.dev URL or custom domain, no 
 Set the secrets:
 
 ```bash
-npx wrangler secret put NOTION_CLIENT_ID
-npx wrangler secret put NOTION_CLIENT_SECRET
-npx wrangler secret put INTERVALS_CLIENT_ID
-npx wrangler secret put INTERVALS_CLIENT_SECRET
-openssl rand -base64 32 | npx wrangler secret put ENCRYPTION_KEY
-openssl rand -hex 32    | npx wrangler secret put SESSION_SECRET
-echo pending            | npx wrangler secret put NOTION_WEBHOOK_TOKEN   # replaced in step 4
-npm run deploy
+pnpm wrangler secret put NOTION_CLIENT_ID
+pnpm wrangler secret put NOTION_CLIENT_SECRET
+pnpm wrangler secret put INTERVALS_CLIENT_ID
+pnpm wrangler secret put INTERVALS_CLIENT_SECRET
+openssl rand -base64 32 | pnpm wrangler secret put ENCRYPTION_KEY
+openssl rand -hex 32    | pnpm wrangler secret put SESSION_SECRET
+echo pending            | pnpm wrangler secret put NOTION_WEBHOOK_TOKEN   # replaced in step 4
+pnpm run deploy                                    # not `pnpm deploy`: that is a pnpm built-in
 ```
 
 ### 4. Verify the Notion webhook (once, ever)
 
-1. In another terminal: `npx wrangler tail`
+1. In another terminal: `pnpm wrangler tail`
 2. In the Notion integration → **Webhooks** → add `https://YOUR-WORKER-URL/notion/events` and subscribe to page events
    (`page.created`, `page.properties_updated`, `page.deleted`, `page.undeleted`, `page.moved`)
 3. The tail shows `NOTION VERIFICATION TOKEN: secret_…`. Paste it into Notion's **Verify** dialog, then
-   `npx wrangler secret put NOTION_WEBHOOK_TOKEN` with the same value.
+   `pnpm wrangler secret put NOTION_WEBHOOK_TOKEN` with the same value.
 
 That single verification covers every user. Users only ever click "Connect Notion" and "Connect Intervals.icu".
 
@@ -130,10 +130,10 @@ Note: Notion only lets you change the webhook URL before verification, so use yo
 
 ```bash
 cp .dev.vars.example .dev.vars    # fill in values; APP_URL=http://localhost:8787
-npm run db:init:local
-npm run dev
-npm test                          # unit tests: mapping, signatures, encryption, sessions
-npm run typecheck
+pnpm db:init:local
+pnpm dev
+pnpm test                          # unit tests: mapping, signatures, encryption, sessions
+pnpm typecheck
 ```
 
 To receive real Notion webhooks locally, expose port 8787 with `cloudflared tunnel --url http://localhost:8787`.
