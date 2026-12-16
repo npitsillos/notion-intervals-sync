@@ -3,7 +3,8 @@ amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 // Using a coding agent? See https://hk.jdx.dev/agents
 
-local formatters = new Mapping {
+local linters = new Mapping {
+  ["jactionlint"] = Builtins.jactionlint
   ["oxfmt"] = Builtins.oxfmt
 }
 
@@ -12,7 +13,7 @@ hooks {
     fix = true
     stash = "git"
     steps {
-      ...formatters
+      ...linters
     }
   }
 }

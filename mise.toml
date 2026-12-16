@@ -1,6 +1,9 @@
 [tools]
 hk = { version = "latest", workflow = "release.yml" }
+jactionlint = { version = "latest", workflow = "release.yaml" }
 oxfmt = "latest"
+# jactionlint uses it to check `run:` scripts in workflows.
+shellcheck = "latest"
 # Match CI and the Dockerfile.
 node = "22"
 pnpm = "12.29.0"
