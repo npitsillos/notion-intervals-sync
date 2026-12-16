@@ -1,0 +1,11 @@
+[tools]
+hk = { version = "latest", workflow = "release.yml" }
+oxfmt = "latest"
+# Match CI and the Dockerfile.
+node = "22"
+pnpm = "12.29.0"
+bun = "1"
+
+[env]
+# libgit2 can't open SHA-256 repositories; make hk use the git CLI instead.
+HK_LIBGIT2 = "0"

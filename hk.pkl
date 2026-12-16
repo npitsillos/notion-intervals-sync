@@ -1,0 +1,18 @@
+amends "hk:/Config.pkl"
+
+import "hk:/Builtins.pkl"
+// Using a coding agent? See https://hk.jdx.dev/agents
+
+local formatters = new Mapping {
+  ["oxfmt"] = Builtins.oxfmt
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ...formatters
+    }
+  }
+}
