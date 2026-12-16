@@ -3,7 +3,7 @@
 //   env  ← environment variables
 //   ctx  ← waitUntil tracks background work so SIGTERM can finish it before exiting
 
-import worker, { REQUIRED, type SelfHostEnv } from "./selfhost.ts";
+import worker, { OPTIONAL, REQUIRED, type SelfHostEnv } from "./selfhost.ts";
 
 // Minimal declarations so this file typechecks next to the Workers types.
 declare const Bun: {
@@ -15,7 +15,9 @@ declare const process: {
   exit(code: number): never;
 };
 
-const env = Object.fromEntries(REQUIRED.map((k) => [k, process.env[k] ?? ""])) as unknown as SelfHostEnv;
+const env = Object.fromEntries(
+  [...REQUIRED, ...OPTIONAL].map((k) => [k, process.env[k] ?? ""]),
+) as unknown as SelfHostEnv;
 const missing = REQUIRED.filter((k) => !env[k]);
 if (missing.length) {
   console.error(`Missing environment variables: ${missing.join(", ")}`);

@@ -1,6 +1,6 @@
 {
   "name": "notion-intervals-sync",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Plan workouts in Notion, get them on your Intervals.icu calendar (and your watch).",
   "license": "MIT",

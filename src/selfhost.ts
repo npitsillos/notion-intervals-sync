@@ -20,6 +20,7 @@ export interface SelfHostEnv {
 }
 
 export const REQUIRED: (keyof SelfHostEnv)[] = ["NOTION_TOKEN", "NOTION_WEBHOOK_TOKEN", "INTERVALS_API_KEY"];
+export const OPTIONAL: (keyof SelfHostEnv)[] = ["NOTION_SEASONS_ID", "NOTION_DATABASE_ID"];
 
 /** The configured scope id, null if none, or an error if it isn't a Notion id. */
 function scopeOf(env: SelfHostEnv): string | null {
