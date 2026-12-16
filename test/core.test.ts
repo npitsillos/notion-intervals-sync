@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
+import { decrypt, encrypt, makeSession, readSession, verifyNotionSignature } from "../src/crypto.ts";
+import { isInWorkoutDb, pageToAction, sportToType } from "../src/mapping.ts";
+
+const page = (props: Record<string, any>, extra: Record<string, any> = {}) => ({
+  id: "1a2b3c4d-0000-0000-0000-000000000001",
+  properties: props,
+  ...extra,
+});
+const title = (t: string) => ({ type: "title", title: [{ plain_text: t }] });
+const text = (t: string) => ({ type: "rich_text", rich_text: [{ plain_text: t }] });
+const select = (n: string) => ({ type: "select", select: { name: n } });
+const date = (d: string) => ({ type: "date", date: { start: d } });
+const check = (c: boolean) => ({ type: "checkbox", checkbox: c });
+
+test("ticked page with date becomes an Intervals.icu workout", () => {
+  const r = pageToAction(
+    page({
+      Name: title("Sweet spot 3x15"),
+      Date: date("2026-12-20"),
+      Sport: select("Bike"),
+      Workout: text("- 10m 60%\n3x\n- 15m 90%\n- 5m 55%"),
+      Sync: check(true),
+    }),
+  );
+  assert.equal(r.action, "upsert");
+  if (r.action !== "upsert") return;
+  assert.deepEqual(r.event, {
+    category: "WORKOUT",
+    start_date_local: "2026-12-20T00:00:00",
+    type: "Ride",
+    name: "Sweet spot 3x15",
+    description: "- 10m 60%\n3x\n- 15m 90%\n- 5m 55%",
+    external_id: "1a2b3c4d-0000-0000-0000-000000000001",
+  });
+});
+
+test("datetime with timezone is trimmed to local time", () => {
+  const r = pageToAction(page({ Date: date("2026-12-20T06:30:00.000+02:00"), Sync: check(true) }));
+  assert.equal(r.action === "upsert" && r.event.start_date_local, "2026-12-20T06:30:00");
+});
+
+test("unticked, trashed, missing date, missing checkbox", () => {
+  assert.equal(pageToAction(page({ Date: date("2026-12-20"), Sync: check(false) })).action, "remove");
+  assert.equal(pageToAction(page({ Sync: check(true) }, { in_trash: true })).action, "remove");
+  assert.equal(pageToAction(page({ Sync: check(true) })).action, "skip");
+  assert.equal(pageToAction(page({ Date: date("2026-12-20") })).action, "skip");
+});
+
+test("sport mapping", () => {
+  assert.equal(sportToType("Run"), "Run");
+  assert.equal(sportToType("swim"), "Swim");
+  assert.equal(sportToType("Strength"), "WeightTraining");
+  assert.equal(sportToType("Rowing"), "Rowing");
+  assert.equal(sportToType(""), "Ride");
+});
+
+test("parent matching ignores dashes", () => {
+  assert.ok(isInWorkoutDb({ type: "database_id", database_id: "abc-def" }, "abcdef", null));
+  assert.ok(isInWorkoutDb({ type: "data_source_id", data_source_id: "x-1", database_id: "zzz" }, "nope", "x1"));
+  assert.ok(!isInWorkoutDb({ type: "page_id", page_id: "abc" }, "abcdef", "x1"));
+});
+
+test("Notion signature matches Node's HMAC", async () => {
+  const token = "test-webhook-token-not-a-real-secret";
+  const raw = '{"id":"e1","type":"page.created","workspace_id":"w1","entity":{"id":"p1","type":"page"}}';
+  const header = "sha256=" + createHmac("sha256", token).update(raw).digest("hex");
+  assert.ok(await verifyNotionSignature(raw, header, token));
+  assert.ok(!(await verifyNotionSignature(raw + " ", header, token)));
+  assert.ok(!(await verifyNotionSignature(raw, null, token)));
+});
+
+test("token encryption round-trips", async () => {
+  const key = randomBytes(32).toString("base64");
+  const blob = await encrypt("ntn_abc123", key);
+  assert.notEqual(blob, "ntn_abc123");
+  assert.equal(await decrypt(blob, key), "ntn_abc123");
+  await assert.rejects(decrypt(blob, randomBytes(32).toString("base64")));
+});
+
+test("session cookie verifies and rejects tampering", async () => {
+  const s = await makeSession("user1", "s3cret");
+  assert.equal(await readSession(s, "s3cret"), "user1");
+  assert.equal(await readSession(s.replace("user1", "user2"), "s3cret"), null);
+  assert.equal(await readSession(s, "other"), null);
+});
