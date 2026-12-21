@@ -29,6 +29,7 @@ Start a season with the arrow next to **New** → **New season** in Seasons. Eac
 **Writing Steps.** Type straight into the Steps cell, one line per step or set. Notion turns a typed `- ` into a bullet, and that's fine: the app reads bullets as steps.
 
 - A line that starts with a duration or distance is a step: `10m Z2`, `30s 120%`, `1.5km Z3 Pace`, `400mtr 90% Pace`.
+- A bulleted line with a duration anywhere is a step too, so cues can come first: `• Spin-up 30s 55% 100-120rpm`.
 - Commas separate steps on one line: `10m Z2, 5m Z3`.
 - `4x 4m Z4, 2m Z1` is a repeat block.
 - Any other line is a section header: `Warm Up`, `Main`, `Cooldown`, `Main set 4x`.
@@ -43,7 +44,7 @@ Cooldown
 • 10m Z1
 ```
 
-Text copied from the Intervals.icu builder works as it is. A step must start with its duration (`Hard 5m 100%` reads as a header), and a comma followed by text that isn't a duration stays part of the step before it.
+Text copied from the Intervals.icu builder works as it is. Without a bullet, a step must start with its duration (`Hard 5m 100%` reads as a header, `• Hard 5m 100%` is a step), and a comma followed by text that isn't a duration stays part of the step before it.
 
 | Sessions column        | Type                | Notes                                                               |
 | ---------------------- | ------------------- | ------------------------------------------------------------------- |

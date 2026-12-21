@@ -135,20 +135,22 @@ function describe(steps: string, notes: string): string {
 
 /** A duration or distance at the start of a step: 10m, 30s, 1h30m, 1.5km, 400mtr, 10', 30". */
 const DURATION = /^\d+(?:\.\d+)?(?:h|m|s|min|sec|km|mtr|mi|yd|yrd|'|")(?=$|[\s\d])/i;
+/** A duration or distance anywhere in a line, for steps with a cue first: "Spin-up 30s 55%". */
+const HAS_DURATION = /(?:^|\s)\d+(?:\.\d+)?(?:h|m|s|min|sec|km|mtr|mi|yd|yrd|'|")(?=$|[\s\d,])/i;
 /** Bullet markers Notion stores in a text cell (it turns a typed "- " into "•"), plus "-" and "*". */
 const BULLET = /^[•◦▪‣·*\-–]\s*/;
 /** "4x 4m Z4, 2m Z1": a repeat with its steps on one line. */
 const REPEAT = /^(\d+)\s*x\s+(.+)$/i;
 
 /**
- * Split on commas into steps. A part that doesn't start with a duration belongs to the step
- * before it, so a cue like "5m Z2 easy, relaxed" stays one step.
+ * Split on commas into steps. A part without a duration belongs to the step before it, so a
+ * cue like "5m Z2 easy, relaxed" stays one step.
  */
 function commaSteps(line: string): string[] {
   const steps: string[] = [];
   for (const part of line.split(",").map((p) => p.trim())) {
     if (!part) continue;
-    if (DURATION.test(part) || steps.length === 0) steps.push(part);
+    if (HAS_DURATION.test(part) || steps.length === 0) steps.push(part);
     else steps[steps.length - 1] += `, ${part}`;
   }
   return steps;
@@ -157,7 +159,8 @@ function commaSteps(line: string): string[] {
 /**
  * Turn the Steps text people write in Notion into Intervals.icu workout text:
  *  - bullets (Notion's "•" too) become "- "
- *  - a line starting with a duration is a step; commas separate steps ("10m Z2, 5m Z3")
+ *  - a line starting with a duration is a step; so is a bulleted line with a duration anywhere
+ *    ("- Spin-up 30s 55%"); commas separate steps ("10m Z2, 5m Z3")
  *  - "4x 4m Z4, 2m Z1" becomes a "4x" block
  *  - any other line ("Warm Up", "Main set 4x", "Run") is a header, unchanged
  * Blank lines are added before headers and around one-line repeats, so Intervals.icu doesn't
@@ -174,6 +177,7 @@ export function parseSteps(text: string): string {
   const gap = () => prev !== "blank" && emit("", "blank");
 
   for (const raw of text.split("\n")) {
+    const bulleted = BULLET.test(raw.trim());
     const line = raw.trim().replace(BULLET, "").trim();
     if (!line) {
       gap();
@@ -185,7 +189,7 @@ export function parseSteps(text: string): string {
       emit(`${repeat[1]}x`, "header");
       for (const s of commaSteps(repeat[2])) emit(`- ${s}`, "repeatStep");
       gap();
-    } else if (DURATION.test(line)) {
+    } else if (DURATION.test(line) || (bulleted && HAS_DURATION.test(line))) {
       if (prev === "repeatStep") gap();
       for (const s of commaSteps(line)) emit(`- ${s}`, "step");
     } else {

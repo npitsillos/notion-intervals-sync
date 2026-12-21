@@ -31,6 +31,18 @@ test("header followed by a one-line repeat", () => {
   );
 });
 
+test("bulleted steps with a cue before the duration stay steps", () => {
+  const native =
+    "Warmup\n- Easy 12m Z1-Z2 HR\n\nCadence strides 6x\n- Quick feet 180 spm 20s\n- Recovery jog 1m40s Z1-Z2 HR";
+  assert.equal(parseSteps(native), native);
+  assert.equal(
+    parseSteps("Spin-ups 6x\n  • Spin-up 30s 55% 100-120rpm\n  • Easy 2m30s 60%"),
+    "Spin-ups 6x\n- Spin-up 30s 55% 100-120rpm\n- Easy 2m30s 60%",
+  );
+  assert.equal(parseSteps("• Hard 5m 100%, Easy 2m 50%"), "- Hard 5m 100%\n- Easy 2m 50%");
+  assert.equal(parseSteps("Hard 5m 100%"), "Hard 5m 100%", "no bullet: still a header");
+});
+
 test("a comma part without a duration stays with its step", () => {
   assert.equal(parseSteps("• 5m Z2 easy, relaxed, 5m Z3"), "- 5m Z2 easy, relaxed\n- 5m Z3");
 });
@@ -39,7 +51,7 @@ test("durations and distances", () => {
   for (const s of ["30s 120%", "1h30m Z2", "1.5km Z3 Pace", "400mtr 90% Pace", "100yd easy", "10' Z2"]) {
     assert.equal(parseSteps(`• ${s}`), `- ${s}`, s);
   }
-  for (const h of ["4x", "3 x", "Hard 5m 100%", "Main set 4x", "Z2 10m"]) {
+  for (const h of ["4x", "3 x", "Main set 4x", "Spin-ups 6x"]) {
     assert.equal(parseSteps(`• ${h}`), h, h);
   }
 });
