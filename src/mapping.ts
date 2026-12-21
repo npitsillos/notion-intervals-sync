@@ -133,6 +133,69 @@ function describe(steps: string, notes: string): string {
   return [safeNotes, steps.trim()].filter(Boolean).join("\n\n");
 }
 
+/** A duration or distance at the start of a step: 10m, 30s, 1h30m, 1.5km, 400mtr, 10', 30". */
+const DURATION = /^\d+(?:\.\d+)?(?:h|m|s|min|sec|km|mtr|mi|yd|yrd|'|")(?=$|[\s\d])/i;
+/** Bullet markers Notion stores in a text cell (it turns a typed "- " into "•"), plus "-" and "*". */
+const BULLET = /^[•◦▪‣·*\-–]\s*/;
+/** "4x 4m Z4, 2m Z1": a repeat with its steps on one line. */
+const REPEAT = /^(\d+)\s*x\s+(.+)$/i;
+
+/**
+ * Split on commas into steps. A part that doesn't start with a duration belongs to the step
+ * before it, so a cue like "5m Z2 easy, relaxed" stays one step.
+ */
+function commaSteps(line: string): string[] {
+  const steps: string[] = [];
+  for (const part of line.split(",").map((p) => p.trim())) {
+    if (!part) continue;
+    if (DURATION.test(part) || steps.length === 0) steps.push(part);
+    else steps[steps.length - 1] += `, ${part}`;
+  }
+  return steps;
+}
+
+/**
+ * Turn the Steps text people write in Notion into Intervals.icu workout text:
+ *  - bullets (Notion's "•" too) become "- "
+ *  - a line starting with a duration is a step; commas separate steps ("10m Z2, 5m Z3")
+ *  - "4x 4m Z4, 2m Z1" becomes a "4x" block
+ *  - any other line ("Warm Up", "Main set 4x", "Run") is a header, unchanged
+ * Blank lines are added before headers and around one-line repeats, so Intervals.icu doesn't
+ * fold the next step into a repeat. Text already in Intervals.icu format comes out the same.
+ */
+export function parseSteps(text: string): string {
+  type Kind = "blank" | "step" | "repeatStep" | "header";
+  const out: string[] = [];
+  let prev = "blank" as Kind; // "as": emit() changes it, which TS narrowing can't see
+  const emit = (line: string, kind: Kind) => {
+    out.push(line);
+    prev = kind;
+  };
+  const gap = () => prev !== "blank" && emit("", "blank");
+
+  for (const raw of text.split("\n")) {
+    const line = raw.trim().replace(BULLET, "").trim();
+    if (!line) {
+      gap();
+      continue;
+    }
+    const repeat = line.match(REPEAT);
+    if (repeat && DURATION.test(repeat[2].trim())) {
+      gap();
+      emit(`${repeat[1]}x`, "header");
+      for (const s of commaSteps(repeat[2])) emit(`- ${s}`, "repeatStep");
+      gap();
+    } else if (DURATION.test(line)) {
+      if (prev === "repeatStep") gap();
+      for (const s of commaSteps(line)) emit(`- ${s}`, "step");
+    } else {
+      if (prev === "step" || prev === "repeatStep") gap();
+      emit(line, "header");
+    }
+  }
+  return out.join("\n").trim();
+}
+
 /** Split brick steps at a line that only says "Run" (the bike part may start with "Bike"). */
 export function splitBrickSteps(steps: string): { bike: string; run: string } {
   const m = steps.match(/^[ \t]*run[ \t]*:?[ \t]*$/im);
@@ -164,7 +227,7 @@ export function pageToAction(page: PageLike, library: LibraryWorkout | null = nu
 
   const name = pageTitle(p) || library?.name || "Workout";
   const sport = propText(p[PROPS.sport]) || library?.sport || "";
-  const steps = propText(firstOfType(p, PROPS.steps, "rich_text")) || library?.steps || "";
+  const steps = parseSteps(propText(firstOfType(p, PROPS.steps, "rich_text")) || library?.steps || "");
   const durationMin = propNumber(firstOfType(p, PROPS.duration, "number")) ?? library?.durationMin ?? null;
   const notes = propText(p[PROPS.notes]);
 

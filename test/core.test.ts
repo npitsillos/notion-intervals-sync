@@ -33,7 +33,7 @@ test("ticked page with date becomes an Intervals.icu workout", () => {
     start_date_local: "2026-12-20T00:00:00",
     type: "Ride",
     name: "Sweet spot 3x15",
-    description: "- 10m 60%\n3x\n- 15m 90%\n- 5m 55%",
+    description: "- 10m 60%\n\n3x\n- 15m 90%\n- 5m 55%", // a blank line is added before each section
     external_id: "1a2b3c4d-0000-0000-0000-000000000001",
   });
 });
